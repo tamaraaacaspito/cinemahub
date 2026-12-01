@@ -1,0 +1,235 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RolUsuario {
+  CLIENTE
+  TAQUILLERO
+  DULCERO
+  ADMIN
+}
+
+enum EstadoGeneral {
+  ACTIVO
+  INACTIVO
+}
+
+enum EstadoFuncion {
+  PROGRAMADA
+  CANCELADA
+  REPROGRAMADA
+  FINALIZADA
+}
+
+enum EstadoAsientoFuncion {
+  DISPONIBLE
+  RESERVADO
+  VENDIDO
+}
+
+enum TipoPromocion {
+  PORCENTAJE
+  MONTO
+}
+
+enum EstadoVenta {
+  PENDIENTE
+  CONFIRMADA
+  RECHAZADA
+}
+
+enum EstadoEntrada {
+  VALIDA
+  ANULADA
+  ELEGIBLE_REEMBOLSO
+}
+
+enum EstadoReembolso {
+  SOLICITADO
+  APROBADO
+  RECHAZADO
+}
+
+model Usuario {
+  id           Int           @id @default(autoincrement())
+  nombre       String
+  email        String        @unique
+  passwordHash String        @map("password_hash")
+  rol          RolUsuario    @default(CLIENTE)
+  estado       EstadoGeneral @default(ACTIVO)
+  ventas       Venta[]
+
+  @@map("usuario")
+}
+
+model Pelicula {
+  id            Int           @id @default(autoincrement())
+  titulo        String
+  sinopsis      String
+  duracionMin   Int           @map("duracion_min")
+  clasificacion String
+  genero        String
+  posterUrl     String?       @map("poster_url")
+  estado        EstadoGeneral @default(ACTIVO)
+  funciones     Funcion[]
+
+  @@map("pelicula")
+}
+
+model Sala {
+  id        Int           @id @default(autoincrement())
+  nombre    String
+  filas     Int
+  columnas  Int
+  estado    EstadoGeneral @default(ACTIVO)
+  asientos  Asiento[]
+  funciones Funcion[]
+
+  @@map("sala")
+}
+
+model Asiento {
+  id             Int              @id @default(autoincrement())
+  salaId         Int              @map("sala_id")
+  fila           String
+  numero         Int
+  sala           Sala             @relation(fields: [salaId], references: [id])
+  asientoFuncion AsientoFuncion[]
+  entradas       Entrada[]
+
+  @@unique([salaId, fila, numero])
+  @@map("asiento")
+}
+
+model Funcion {
+  id              Int              @id @default(autoincrement())
+  peliculaId      Int              @map("pelicula_id")
+  salaId          Int              @map("sala_id")
+  fecha           DateTime         @db.Date
+  horaInicio      DateTime         @map("hora_inicio")
+  horaFin         DateTime         @map("hora_fin")
+  precio          Decimal          @db.Decimal(10, 2)
+  estado          EstadoFuncion    @default(PROGRAMADA)
+  pelicula        Pelicula         @relation(fields: [peliculaId], references: [id])
+  sala            Sala             @relation(fields: [salaId], references: [id])
+  asientosFuncion AsientoFuncion[]
+  entradas        Entrada[]
+
+  @@map("funcion")
+}
+
+model AsientoFuncion {
+  id             Int                  @id @default(autoincrement())
+  funcionId      Int                  @map("funcion_id")
+  asientoId      Int                  @map("asiento_id")
+  estado         EstadoAsientoFuncion @default(DISPONIBLE)
+  reservadoHasta DateTime?            @map("reservado_hasta")
+  ventaId        Int?                 @map("venta_id")
+  funcion        Funcion              @relation(fields: [funcionId], references: [id])
+  asiento        Asiento              @relation(fields: [asientoId], references: [id])
+  venta          Venta?               @relation(fields: [ventaId], references: [id])
+
+  @@unique([funcionId, asientoId])
+  @@map("asiento_funcion")
+}
+
+model Producto {
+  id             Int             @id @default(autoincrement())
+  nombre         String
+  categoria      String
+  precio         Decimal         @db.Decimal(10, 2)
+  stock          Int             @default(0)
+  estado         EstadoGeneral   @default(ACTIVO)
+  ventaProductos VentaProducto[]
+
+  @@map("producto")
+}
+
+model Promocion {
+  id           Int           @id @default(autoincrement())
+  nombre       String
+  tipo         TipoPromocion
+  valor        Decimal       @db.Decimal(10, 2)
+  vigenteDesde DateTime      @map("vigente_desde")
+  vigenteHasta DateTime      @map("vigente_hasta")
+  estado       EstadoGeneral @default(ACTIVO)
+  ventas       Venta[]
+
+  @@map("promocion")
+}
+
+model Venta {
+  id              Int              @id @default(autoincrement())
+  vendedorId      Int?             @map("vendedor_id")
+  clienteNombre   String?          @map("cliente_nombre")
+  clienteDoc      String?          @map("cliente_doc")
+  fecha           DateTime         @default(now())
+  subtotal        Decimal          @db.Decimal(10, 2)
+  descuento       Decimal          @default(0) @db.Decimal(10, 2)
+  total           Decimal          @db.Decimal(10, 2)
+  metodoPago      String?          @map("metodo_pago")
+  estado          EstadoVenta      @default(PENDIENTE)
+  promocionId     Int?             @map("promocion_id")
+  vendedor        Usuario?         @relation(fields: [vendedorId], references: [id])
+  promocion       Promocion?       @relation(fields: [promocionId], references: [id])
+  asientosFuncion AsientoFuncion[]
+  productos       VentaProducto[]
+  entradas        Entrada[]
+  comprobante     Comprobante?
+  reembolsos      Reembolso[]
+
+  @@map("venta")
+}
+
+model VentaProducto {
+  ventaId        Int      @map("venta_id")
+  productoId     Int      @map("producto_id")
+  cantidad       Int
+  precioUnitario Decimal  @map("precio_unitario") @db.Decimal(10, 2)
+  venta          Venta    @relation(fields: [ventaId], references: [id])
+  producto       Producto @relation(fields: [productoId], references: [id])
+
+  @@id([ventaId, productoId])
+  @@map("venta_producto")
+}
+
+model Entrada {
+  id        Int           @id @default(autoincrement())
+  ventaId   Int           @map("venta_id")
+  funcionId Int           @map("funcion_id")
+  asientoId Int           @map("asiento_id")
+  codigo    String        @unique
+  estado    EstadoEntrada @default(VALIDA)
+  venta     Venta         @relation(fields: [ventaId], references: [id])
+  funcion   Funcion       @relation(fields: [funcionId], references: [id])
+  asiento   Asiento       @relation(fields: [asientoId], references: [id])
+
+  @@map("entrada")
+}
+
+model Comprobante {
+  id      Int      @id @default(autoincrement())
+  ventaId Int      @unique @map("venta_id")
+  numero  String   @unique
+  fecha   DateTime @default(now())
+  total   Decimal  @db.Decimal(10, 2)
+  venta   Venta    @relation(fields: [ventaId], references: [id])
+
+  @@map("comprobante")
+}
+
+model Reembolso {
+  id      Int             @id @default(autoincrement())
+  ventaId Int             @map("venta_id")
+  monto   Decimal         @db.Decimal(10, 2)
+  estado  EstadoReembolso @default(SOLICITADO)
+  fecha   DateTime        @default(now())
+  venta   Venta           @relation(fields: [ventaId], references: [id])
+
+  @@map("reembolso")
+}
