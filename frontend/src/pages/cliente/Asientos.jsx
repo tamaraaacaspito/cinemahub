@@ -6,6 +6,7 @@ import Card from "../../components/Card";
 import Button from "../../components/Button";
 import { apiFetch } from "../../api/client";
 
+/** Selección de butacas para una función: consulta disponibilidad y crea una reserva temporal. */
 export default function Asientos() {
   const { funcionId } = useParams();
   const navigate = useNavigate();
@@ -20,6 +21,7 @@ export default function Asientos() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    // Carga en paralelo la función y su mapa de butacas; ignora respuestas de una ruta ya abandonada.
     Promise.all([
       apiFetch(`/funciones/${funcionId}`),
       apiFetch(`/funciones/${funcionId}/asientos`),
@@ -50,6 +52,7 @@ export default function Asientos() {
   }, [funcionId]);
 
   const handleToggleSeat = (seatId) => {
+    // Alterna la butaca pulsada sin mutar el arreglo de selección existente.
     setSelectedSeats((prev) =>
       prev.includes(seatId)
         ? prev.filter((s) => s !== seatId)
@@ -67,6 +70,7 @@ export default function Asientos() {
     setError("");
     setReserving(true);
     try {
+      // La reserva bloquea las butacas y su vencimiento se transporta al resumen mediante el estado de ruta.
       const res = await apiFetch(`/funciones/${funcionId}/reservas`, {
         method: "POST",
         body: JSON.stringify({ asientos: selectedSeats }),

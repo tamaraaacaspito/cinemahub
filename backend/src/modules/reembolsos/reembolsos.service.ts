@@ -1,3 +1,4 @@
+/** Reglas de negocio y operaciones de base de datos del modulo de consulta y resolucion de solicitudes. */
 import type { Prisma, RolUsuario } from "@prisma/client";
 import { HttpError } from "../../lib/httpError";
 import { prisma } from "../../lib/prisma";
@@ -58,6 +59,7 @@ function presentar(r: ReembolsoCompleto) {
   };
 }
 
+/** Lista las solicitudes filtradas; los clientes solo consultan reembolsos de sus propias ventas. */
 export async function listarReembolsos(u: Usuario, q: { estado?: "SOLICITADO" | "APROBADO" | "RECHAZADO"; limit: number }) {
   const where: Prisma.ReembolsoWhereInput = {
     ...(q.estado ? { estado: q.estado } : {}),

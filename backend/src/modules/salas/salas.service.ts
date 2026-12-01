@@ -1,3 +1,4 @@
+/** Reglas de negocio y operaciones de base de datos del modulo de administracion de salas y generacion de asientos. */
 import type { EstadoGeneral } from "@prisma/client";
 import { HttpError } from "../../lib/httpError";
 import { prisma } from "../../lib/prisma";
@@ -6,6 +7,7 @@ import type { actualizarSalaBody, crearSalaBody } from "./salas.schemas";
 
 const LETRAS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
+/** Consulta las salas registradas y sus datos de capacidad. */
 export async function listarSalas() {
   const salas = await prisma.sala.findMany({
     orderBy: { nombre: "asc" },
@@ -14,6 +16,7 @@ export async function listarSalas() {
   return salas.map(({ _count, ...s }) => ({ ...s, totalAsientos: _count.asientos }));
 }
 
+/** Crea la sala y sus asientos asociados en la base de datos. */
 export async function crearSala(d: z.infer<typeof crearSalaBody>) {
   return prisma.$transaction(async (tx) => {
     const sala = await tx.sala.create({ data: d });
@@ -26,12 +29,14 @@ export async function crearSala(d: z.infer<typeof crearSalaBody>) {
   });
 }
 
+/** Comprueba que la sala exista y actualiza sus datos editables. */
 export async function actualizarSala(id: number, d: z.infer<typeof actualizarSalaBody>) {
   const existe = await prisma.sala.findUnique({ where: { id }, select: { id: true } });
   if (!existe) throw new HttpError(404, "Sala no encontrada");
   return prisma.sala.update({ where: { id }, data: d });
 }
 
+/** Activa o desactiva la sala sin eliminar asientos ni historial. */
 export async function cambiarEstadoSala(id: number, estado: EstadoGeneral) {
   const existe = await prisma.sala.findUnique({ where: { id }, select: { id: true } });
   if (!existe) throw new HttpError(404, "Sala no encontrada");

@@ -1,3 +1,4 @@
+/** Inicia el servidor HTTP y el proceso periodico que limpia las reservas vencidas. */
 import { app } from "./app";
 import { env } from "./config/env";
 import { iniciarLiberadorDeReservas } from "./lib/liberadorReservas";

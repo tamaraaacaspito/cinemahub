@@ -29,6 +29,8 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        {/* El proveedor mantiene la sesión en todas las pantallas; BrowserRouter habilita las rutas de la SPA. */}
+        {/* Las rutas públicas quedan abiertas; ProtectedRoute valida sesión y rol en las áreas restringidas. */}
         <Routes>
           {/* Rutas Públicas */}
           <Route path="/" element={<Cartelera />} />

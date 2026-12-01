@@ -1,9 +1,11 @@
+/** Rutas HTTP del modulo de programacion y consulta de funciones; definen endpoints y aplican validacion y controles de acceso. */
 import { Router } from "express";
 import { authOpcional } from "../../middlewares/authOpcional";
 import { requireAuth } from "../../middlewares/requireAuth";
 import { requireRol } from "../../middlewares/requireRol";
 import { actualizar, cancelar, crear, listar, obtener, reprogramar } from "./funciones.controller";
 
+// Router del modulo: los middlewares se ejecutan en el orden declarado antes del controlador.
 export const funcionesRouter = Router();
 const soloAdmin = [requireAuth, requireRol("ADMIN")];
 

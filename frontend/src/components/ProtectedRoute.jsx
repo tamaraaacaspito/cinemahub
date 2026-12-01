@@ -2,6 +2,7 @@ import React from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
+/** Protege una ruta: espera la sesión, redirige a quien no inició sesión y verifica roles permitidos. */
 export default function ProtectedRoute({ children, roles }) {
   const { user, loading } = useAuth();
   const location = useLocation();
@@ -17,6 +18,7 @@ export default function ProtectedRoute({ children, roles }) {
   }
 
   if (!user) {
+    // Conserva la ruta solicitada para permitir volver a ella después del ingreso.
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 

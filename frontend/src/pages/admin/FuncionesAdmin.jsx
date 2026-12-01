@@ -5,6 +5,7 @@ import Button from "../../components/Button";
 import Modal from "../../components/Modal";
 import { apiFetch } from "../../api/client";
 
+/** Administración de funciones: consulta catálogos y permite programar nuevas proyecciones. */
 export default function FuncionesAdmin() {
   const [funciones, setFunciones] = useState([]);
   const [peliculas, setPeliculas] = useState([]);
@@ -19,6 +20,7 @@ export default function FuncionesAdmin() {
   });
 
   const cargar = () => {
+    // Se requieren horarios existentes y catálogos de películas/salas para la tabla y el formulario.
     Promise.all([
       apiFetch("/funciones"),
       apiFetch("/peliculas"),
@@ -30,6 +32,7 @@ export default function FuncionesAdmin() {
         const sList = sRes.salas || [];
         setPeliculas(pList);
         setSalas(sList);
+        // Preselecciona la primera opción disponible sin reemplazar una selección previa.
         if (pList[0] && sList[0]) {
           setForm((prev) => ({
             ...prev,
@@ -49,6 +52,7 @@ export default function FuncionesAdmin() {
     e.preventDefault();
     setError("");
     try {
+      // Los selectores entregan texto; se convierten los identificadores y el precio al tipo numérico esperado.
       await apiFetch("/funciones", {
         method: "POST",
         body: JSON.stringify({

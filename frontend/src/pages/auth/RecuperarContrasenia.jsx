@@ -4,11 +4,13 @@ import Card from "../../components/Card";
 import Button from "../../components/Button";
 import SlideSidebar from "../../components/SlideSidebar";
 
+/** Pantalla de recuperación; actualmente confirma la solicitud de forma local como flujo de demostración. */
 export default function RecuperarContrasenia() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  // Evita el envío del navegador y cambia a la confirmación visual con el correo ingresado.
   const handleSubmit = (e) => {
     e.preventDefault();
     setSent(true);

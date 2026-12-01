@@ -15,6 +15,7 @@ const GENEROS = [
 
 const FORMATOS = ["Todos", "IMAX", "XD", "2D"];
 
+/** Cartelera principal: obtiene películas y permite filtrar por texto, género y formato. */
 export default function Cartelera() {
   const [peliculas, setPeliculas] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -26,6 +27,7 @@ export default function Cartelera() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    // Consulta el catálogo una vez al montar y evita cambios de estado si la pantalla se desmonta.
     apiFetch("/peliculas")
       .then((res) => {
         if (!cancelled) setPeliculas(res.peliculas || []);
@@ -41,6 +43,7 @@ export default function Cartelera() {
     };
   }, []);
 
+  // Los filtros se combinan: cada película debe coincidir con búsqueda, género y formato seleccionados.
   const filteredMovies = useMemo(() => {
     return peliculas.filter((movie) => {
       const matchesSearch = movie.titulo

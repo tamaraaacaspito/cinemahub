@@ -8,6 +8,7 @@ import SlideSidebar from "../../components/SlideSidebar";
 import { apiFetch } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
 
+/** Punto de venta de taquilla: gestiona funciones, butacas, cobro y confirmación de ventas. */
 export default function TaquillaPOS() {
   const { user, logout } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -21,6 +22,7 @@ export default function TaquillaPOS() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    // Carga las funciones disponibles y selecciona la primera para iniciar la venta.
     apiFetch("/funciones")
       .then((res) => {
         const list = res.funciones || [];
@@ -32,6 +34,7 @@ export default function TaquillaPOS() {
 
   useEffect(() => {
     if (!selectedFuncionId) return;
+    // Refresca la disponibilidad cuando cambia la función que está atendiendo el taquillero.
     apiFetch(`/funciones/${selectedFuncionId}/asientos`)
       .then((res) => {
         const list = res.asientos || [];
@@ -50,6 +53,7 @@ export default function TaquillaPOS() {
   );
 
   const handleToggleSeat = (seatId) => {
+    // Permite añadir o quitar butacas de la orden sin mutar el estado anterior.
     setSelectedSeats((prev) =>
       prev.includes(seatId)
         ? prev.filter((s) => s !== seatId)
@@ -62,6 +66,7 @@ export default function TaquillaPOS() {
   const handleConfirmSale = async () => {
     setError("");
     try {
+      // Flujo presencial: reserva butacas, crea la venta y registra el pago aprobado.
       await apiFetch(`/funciones/${funcion.id}/reservas`, {
         method: "POST",
         body: JSON.stringify({ asientos: selectedSeats }),
@@ -154,6 +159,7 @@ export default function TaquillaPOS() {
             </h1>
             {funciones.map((fn) => {
               const active = fn.id === selectedFuncionId;
+              // Cambiar la función reinicia la selección para evitar mezclar butacas de salas distintas.
               return (
                 <button
                   key={fn.id}

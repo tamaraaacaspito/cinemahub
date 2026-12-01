@@ -1,3 +1,4 @@
+/** Reglas de negocio y operaciones de base de datos del modulo de catalogo y administracion de peliculas. */
 import type { EstadoGeneral, Prisma } from "@prisma/client";
 import { HttpError } from "../../lib/httpError";
 import { prisma } from "../../lib/prisma";
@@ -23,6 +24,7 @@ function presentar<T extends { funciones: { sala: { formato: string } }[] }>(p: 
   };
 }
 
+/** Consulta el catalogo segun filtros y aplica la visibilidad de peliculas inactivas para administradores. */
 export async function listarPeliculas(q: PeliculasQuery, esAdmin: boolean) {
   const where: Prisma.PeliculaWhereInput = {};
 
@@ -41,18 +43,21 @@ export async function listarPeliculas(q: PeliculasQuery, esAdmin: boolean) {
   return peliculas.map(presentar);
 }
 
+/** Busca una pelicula por identificador y aplica la regla de visibilidad segun el rol. */
 export async function obtenerPelicula(id: number, esAdmin: boolean) {
   const p = await prisma.pelicula.findUnique({ where: { id }, include: incluirFormatos() });
   if (!p || (p.estado === "INACTIVO" && !esAdmin)) throw new HttpError(404, "Película no encontrada");
   return presentar(p);
 }
 
+/** Valida y guarda una pelicula en el catalogo. */
 export async function crearPelicula(d: PeliculaBody) {
   return prisma.pelicula.create({
     data: { ...d, posterUrl: d.posterUrl ?? null },
   });
 }
 
+/** Comprueba que la pelicula exista y actualiza sus datos de catalogo. */
 export async function actualizarPelicula(id: number, d: PeliculaBody) {
   const actual = await prisma.pelicula.findUnique({ where: { id } });
   if (!actual) throw new HttpError(404, "Película no encontrada");
@@ -69,6 +74,7 @@ export async function actualizarPelicula(id: number, d: PeliculaBody) {
   return prisma.pelicula.update({ where: { id }, data: { ...d, posterUrl: d.posterUrl ?? null } });
 }
 
+/** Activa o desactiva una pelicula sin eliminar funciones relacionadas. */
 export async function cambiarEstadoPelicula(id: number, estado: EstadoGeneral) {
   const actual = await prisma.pelicula.findUnique({ where: { id } });
   if (!actual) throw new HttpError(404, "Película no encontrada");

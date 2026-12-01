@@ -1,3 +1,4 @@
+/** Reune validaciones Zod reutilizables para identificadores y estados generales. */
 import { z } from "zod";
 
 export const idParam = z.object({

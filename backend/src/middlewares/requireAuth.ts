@@ -1,3 +1,4 @@
+/** Exige token valido y consulta el estado y rol actuales del usuario antes de continuar. */
 import type { RequestHandler } from "express";
 import { HttpError } from "../lib/httpError";
 import { verificarToken } from "../lib/jwt";

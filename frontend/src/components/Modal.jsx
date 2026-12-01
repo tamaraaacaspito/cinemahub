@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 
+/** Diálogo controlado por `open`, con cierre por Escape, clic exterior y botón de cerrar. */
 export default function Modal({
   open,
   onClose,
@@ -11,6 +12,7 @@ export default function Modal({
 }) {
   useEffect(() => {
     if (!open) return;
+    // El listener solo vive mientras el diálogo está abierto y se limpia al cerrar/desmontar.
     const handleKey = (e) => {
       if (e.key === "Escape") onClose?.();
     };
@@ -25,6 +27,7 @@ export default function Modal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-surface-container-lowest/80 backdrop-blur-md p-space-md"
       onClick={onClose}
     >
+      {/* Evita que un clic dentro del contenido se propague al fondo y cierre el diálogo. */}
       <div
         className={`w-full ${maxWidth} bg-surface-container rounded-xl shadow-2xl border border-outline-variant/30 overflow-hidden`}
         onClick={(e) => e.stopPropagation()}

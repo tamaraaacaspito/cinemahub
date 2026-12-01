@@ -4,11 +4,13 @@ import DataTable from "../../components/DataTable";
 import Button from "../../components/Button";
 import { apiFetch } from "../../api/client";
 
+/** Revisión administrativa de solicitudes: permite aprobar o rechazar las que siguen pendientes. */
 export default function GestionReembolso() {
   const [reembolsos, setReembolsos] = useState([]);
   const [error, setError] = useState("");
 
   const cargar = () => {
+    // Mantiene la tabla sincronizada con el estado de reembolsos del servidor.
     apiFetch("/reembolsos")
       .then((res) => setReembolsos(res.reembolsos || []))
       .catch((err) => setError(err.message));
@@ -20,6 +22,7 @@ export default function GestionReembolso() {
 
   const resolver = async (id, estado) => {
     try {
+      // Envía el nuevo estado y recarga para reflejar el resultado autorizado por la API.
       await apiFetch(`/reembolsos/${id}`, {
         method: "PATCH",
         body: JSON.stringify({ estado }),

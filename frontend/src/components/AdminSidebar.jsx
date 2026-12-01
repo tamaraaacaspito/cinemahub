@@ -11,6 +11,7 @@ const ADMIN_LINKS = [
   { to: "/taquilla", label: "Taquilla POS", icon: "point_of_sale" },
 ];
 
+/** Navegación administrativa: muestra el menú fijo y el cajón móvil reutilizable. */
 export default function AdminSidebar() {
   const [drawerOpen, setDrawerOpen] = useState(false);
 

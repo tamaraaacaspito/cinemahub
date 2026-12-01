@@ -1,3 +1,4 @@
+/** Programa la liberacion periodica de asientos cuyo plazo de reserva expiro. */
 import { liberarReservasVencidas } from "../modules/reservas/reservas.service";
 
 // Corre cada 30 s y libera las reservas cuyo plazo venció (RN-05).

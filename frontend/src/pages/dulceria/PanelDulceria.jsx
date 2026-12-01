@@ -5,12 +5,14 @@ import Button from "../../components/Button";
 import DataTable from "../../components/DataTable";
 import { apiFetch } from "../../api/client";
 
+/** Consola de dulcería: muestra pedidos y existencias, y confirma la entrega de cada pedido. */
 export default function PanelDulceria() {
   const [pedidos, setPedidos] = useState([]);
   const [productos, setProductos] = useState([]);
   const [error, setError] = useState("");
 
   const cargar = () => {
+    // Pedidos activos e inventario se cargan en paralelo para las dos secciones del panel.
     Promise.all([apiFetch("/dulceria/pedidos"), apiFetch("/productos")])
       .then(([pedRes, prodRes]) => {
         setPedidos(pedRes.pedidos || []);
@@ -25,6 +27,7 @@ export default function PanelDulceria() {
 
   const marcarEntregado = async (ventaId) => {
     try {
+      // Marca el pedido de la venta como entregado y vuelve a obtener sus datos actualizados.
       await apiFetch(`/dulceria/pedidos/${ventaId}/entregar`, {
         method: "PATCH",
       });

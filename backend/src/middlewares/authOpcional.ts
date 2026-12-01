@@ -1,3 +1,4 @@
+/** Anade identidad a una solicitud publica solo si presenta un token vigente; en caso contrario continua como anonima. */
 import type { RequestHandler } from "express";
 import { verificarToken } from "../lib/jwt";
 import { prisma } from "../lib/prisma";

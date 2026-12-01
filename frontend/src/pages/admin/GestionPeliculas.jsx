@@ -5,6 +5,7 @@ import Button from "../../components/Button";
 import Modal from "../../components/Modal";
 import { apiFetch } from "../../api/client";
 
+/** Catálogo administrativo: lista películas, crea registros y alterna su disponibilidad. */
 export default function GestionPeliculas() {
   const [movies, setMovies] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
@@ -18,6 +19,7 @@ export default function GestionPeliculas() {
   });
 
   const cargar = () => {
+    // El filtro TODOS permite administrar tanto películas activas como inactivas.
     apiFetch("/peliculas?estado=TODOS")
       .then((res) => setMovies(res.peliculas || []))
       .catch((err) => setError(err.message));
@@ -31,6 +33,7 @@ export default function GestionPeliculas() {
     e.preventDefault();
     setError("");
     try {
+      // Separa la lista de géneros escrita por comas antes de enviar el registro a la API.
       await apiFetch("/peliculas", {
         method: "POST",
         body: JSON.stringify({
@@ -57,6 +60,7 @@ export default function GestionPeliculas() {
 
   const toggleEstado = async (row) => {
     try {
+      // Cambia únicamente entre los estados activo e inactivo y vuelve a consultar el catálogo.
       const nuevoEstado = row.estado === "ACTIVO" ? "INACTIVO" : "ACTIVO";
       await apiFetch(`/peliculas/${row.id}/estado`, {
         method: "PATCH",

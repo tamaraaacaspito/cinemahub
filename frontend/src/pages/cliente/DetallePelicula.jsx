@@ -8,6 +8,7 @@ import { apiFetch } from "../../api/client";
 const FALLBACK_POSTER =
   "https://placehold.co/400x600/191b22/e2e2eb?text=CinemaHub";
 
+/** Detalle de película con horarios consultados según el identificador de la ruta. */
 export default function DetallePelicula() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -20,6 +21,7 @@ export default function DetallePelicula() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    // Pide simultáneamente la ficha y las funciones de la película indicada en la URL.
     Promise.all([
       apiFetch(`/peliculas/${id}`),
       apiFetch(`/funciones?peliculaId=${id}`),
@@ -135,6 +137,7 @@ export default function DetallePelicula() {
                       month: "short",
                     });
 
+                    // Convierte el inicio de la función en fecha y hora locales para la tarjeta.
                     return (
                       <Card
                         key={fn.id}

@@ -3,6 +3,7 @@ import { apiFetch, getStoredToken, setStoredToken } from "../api/client";
 
 const AuthContext = createContext(null);
 
+/** Comparte usuario y acciones de autenticación con todas las rutas de la aplicación. */
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(() => getStoredToken());
@@ -17,6 +18,7 @@ export function AuthProvider({ children }) {
 
     let cancelled = false;
     setLoading(true);
+    // Comprueba el token al iniciar o cambiar la sesión; la bandera evita actualizar tras desmontar.
     apiFetch("/auth/me")
       .then((res) => {
         if (!cancelled) setUser(res.usuario);
@@ -37,6 +39,7 @@ export function AuthProvider({ children }) {
     };
   }, [token]);
 
+  // Inicia sesión, persiste el token y actualiza el usuario en el contexto.
   const login = async (email, password) => {
     const res = await apiFetch("/auth/login", {
       method: "POST",
@@ -48,6 +51,7 @@ export function AuthProvider({ children }) {
     return res.usuario;
   };
 
+  // Registra la cuenta y establece de inmediato la sesión devuelta por la API.
   const register = async (nombre, email, password) => {
     const res = await apiFetch("/auth/register", {
       method: "POST",
@@ -59,6 +63,7 @@ export function AuthProvider({ children }) {
     return res.usuario;
   };
 
+  // Limpia tanto el almacenamiento persistente como el estado en memoria.
   const logout = () => {
     setStoredToken("");
     setToken("");
@@ -74,6 +79,7 @@ export function AuthProvider({ children }) {
   );
 }
 
+/** Hook de acceso al contexto; falla pronto si se usa fuera de AuthProvider. */
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth debe usarse dentro de AuthProvider");

@@ -1,4 +1,5 @@
 // Datos de prueba para CinemaHub (reemplazar luego por llamadas a /api/v1)
+// Estas colecciones de ejemplo alimentan pantallas y prototipos mientras se usa la API.
 
 export const PELICULAS = [
   {

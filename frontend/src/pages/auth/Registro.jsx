@@ -5,6 +5,7 @@ import Button from "../../components/Button";
 import SlideSidebar from "../../components/SlideSidebar";
 import { useAuth } from "../../context/AuthContext";
 
+/** Alta de cuenta de cliente: envía los datos al contexto de autenticación y abre la cartelera. */
 export default function Registro() {
   const navigate = useNavigate();
   const { register } = useAuth();
@@ -16,6 +17,7 @@ export default function Registro() {
   const [submitting, setSubmitting] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  // Registra los datos del formulario y conserva la respuesta de error para mostrarla en pantalla.
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");

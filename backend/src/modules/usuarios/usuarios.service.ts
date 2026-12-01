@@ -1,3 +1,4 @@
+/** Reglas de negocio y operaciones de base de datos del modulo de administracion de cuentas, roles y estados. */
 import bcrypt from "bcryptjs";
 import { Prisma, type EstadoGeneral } from "@prisma/client";
 import type { z } from "zod";
@@ -17,6 +18,7 @@ async function exigirOtroAdminActivo(excluirId: number) {
   if (otros === 0) throw new HttpError(409, "Debe quedar al menos un administrador activo");
 }
 
+/** Lista usuarios aplicando filtros de rol, estado y texto de busqueda. */
 export function listarUsuarios(q: z.infer<typeof usuariosQuery>) {
   return prisma.usuario.findMany({
     where: {
@@ -31,6 +33,7 @@ export function listarUsuarios(q: z.infer<typeof usuariosQuery>) {
   });
 }
 
+/** Crea un usuario y almacena su contrasena como hash, nunca como texto plano. */
 export async function crearUsuario(d: z.infer<typeof crearUsuarioBody>) {
   try {
     return await prisma.usuario.create({
@@ -43,6 +46,7 @@ export async function crearUsuario(d: z.infer<typeof crearUsuarioBody>) {
   }
 }
 
+/** Actualiza los datos permitidos y protege las reglas de rol y cuenta del usuario actor. */
 export async function actualizarUsuario(id: number, d: z.infer<typeof actualizarUsuarioBody>, actor: Actor) {
   const actual = await prisma.usuario.findUnique({ where: { id }, select: publico });
   if (!actual) throw new HttpError(404, "Usuario no encontrado");

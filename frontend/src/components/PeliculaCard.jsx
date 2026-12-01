@@ -4,10 +4,12 @@ import { useNavigate } from "react-router-dom";
 const FALLBACK_POSTER =
   "https://placehold.co/400x600/191b22/e2e2eb?text=CinemaHub";
 
+/** Tarjeta de película; permite delegar la selección o navegar a su detalle. */
 export default function PeliculaCard({ pelicula, onSelect }) {
   const navigate = useNavigate();
 
   const handleAction = () => {
+    // Si hay callback, el componente padre decide qué hacer; si no, se usa la ruta de detalle.
     if (onSelect) {
       onSelect(pelicula);
     } else {

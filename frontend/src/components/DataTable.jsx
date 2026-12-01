@@ -1,5 +1,6 @@
 import React from "react";
 
+/** Tabla genérica: las columnas definen etiquetas y renderizado, y cada fila puede ser interactiva. */
 export default function DataTable({
   columns = [],
   data = [],
@@ -24,6 +25,7 @@ export default function DataTable({
               ))}
             </tr>
           </thead>
+          {/* Si no hay registros, se muestra un mensaje en lugar de filas vacías. */}
           <tbody className="divide-y divide-outline-variant/15">
             {data.length === 0 ? (
               <tr>

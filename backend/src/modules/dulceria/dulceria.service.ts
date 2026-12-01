@@ -1,3 +1,4 @@
+/** Reglas de negocio y operaciones de base de datos del modulo de consulta y entrega de pedidos de dulceria. */
 import type { Prisma } from "@prisma/client";
 import { HttpError } from "../../lib/httpError";
 import { prisma } from "../../lib/prisma";

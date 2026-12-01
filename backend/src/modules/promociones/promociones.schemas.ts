@@ -1,3 +1,4 @@
+/** Esquemas Zod del modulo de consulta y administracion de promociones; definen las entradas aceptadas por la API. */
 import { z } from "zod";
 
 const fecha = z
@@ -26,6 +27,7 @@ export const promocionBody = z
     }
   });
 
+/** Valida los campos y restricciones de export const promocionesQuery = z.object antes de ejecutar la operacion. */
 export const promocionesQuery = z.object({
   // Solo ADMIN: ACTIVO | INACTIVO | TODOS. Para el resto siempre son las vigentes hoy.
   estado: z.enum(["ACTIVO", "INACTIVO", "TODOS"]).optional(),

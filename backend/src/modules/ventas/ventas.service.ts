@@ -1,3 +1,4 @@
+/** Reglas de negocio y operaciones de base de datos del modulo de creacion y seguimiento de ventas, pagos, entradas y comprobantes. */
 import { randomBytes } from "node:crypto";
 import type { Prisma, RolUsuario } from "@prisma/client";
 import { HttpError } from "../../lib/httpError";
@@ -87,10 +88,12 @@ async function cargarVenta(id: number, u: Usuario) {
   return v;
 }
 
+/** Carga una venta, verifica que el actor pueda verla y convierte los importes y relaciones al formato de respuesta. */
 export async function obtenerVenta(id: number, u: Usuario) {
   return presentar(await cargarVenta(id, u));
 }
 
+/** Lista las ventas visibles para el rol y usuario, aplica filtros y limite, y transforma cada resultado para la API. */
 export async function listarVentas(u: Usuario, q: VentasQuery) {
   const propias: Prisma.VentaWhereInput =
     u.rol === "ADMIN" ? {} : u.rol === "TAQUILLERO" ? { vendedorId: u.id } : { clienteId: u.id };
@@ -210,6 +213,7 @@ async function rechazarVenta(ventaId: number, metodo: PagoBody["metodo"]) {
   });
 }
 
+/** Comprueba acceso y estado, y procesa el pago en una transaccion que confirma asientos, descuenta stock, crea entradas y genera comprobante; si la reserva vencio, revierte el pago. */
 export async function pagarVenta(u: Usuario, ventaId: number, { metodo, resultado }: PagoBody) {
   const venta = await prisma.venta.findUnique({
     where: { id: ventaId },
@@ -315,6 +319,7 @@ export async function obtenerEntradas(u: Usuario, ventaId: number) {
   return entradas.map(({ asiento, ...e }) => ({ ...e, asiento: `${asiento.fila}${asiento.numero}` }));
 }
 
+/** Devuelve el comprobante y el detalle economico de una venta confirmada accesible para el usuario. */
 export async function obtenerComprobante(u: Usuario, ventaId: number) {
   const v = await cargarVenta(ventaId, u);
   if (v.estado !== "CONFIRMADA" || !v.comprobante) throw new HttpError(409, "La venta aún no tiene comprobante");

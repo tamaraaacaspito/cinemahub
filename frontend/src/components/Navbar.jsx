@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import SlideSidebar from "./SlideSidebar";
 
+/** Barra principal: búsqueda opcional, enlaces según rol y controles de sesión. */
 export default function Navbar({ searchQuery = "", onSearchChange }) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();

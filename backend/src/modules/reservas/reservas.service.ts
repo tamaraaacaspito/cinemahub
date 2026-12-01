@@ -1,3 +1,4 @@
+/** Reglas de negocio y operaciones de base de datos del modulo de seleccion temporal de asientos y administracion de reservas. */
 import type { Prisma } from "@prisma/client";
 import { env } from "../../config/env";
 import { HttpError } from "../../lib/httpError";
@@ -141,6 +142,7 @@ export async function reservar(funcionId: number, usuarioId: number, codigos: st
   });
 }
 
+/** Devuelve la reserva vigente del usuario y su hora de expiracion; devuelve null si no tiene asientos vigentes. */
 export async function obtenerMiReserva(funcionId: number, usuarioId: number) {
   const funcion = await prisma.funcion.findUnique({ where: { id: funcionId }, select: { id: true, precio: true } });
   if (!funcion) throw new HttpError(404, "Función no encontrada");

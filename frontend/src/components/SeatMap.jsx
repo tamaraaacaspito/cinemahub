@@ -17,6 +17,7 @@ export default function SeatMap({
   vipRows = ["J"],
   compact = false,
 }) {
+  // El orden importa: un asiento vendido nunca puede aparecer seleccionable ni VIP.
   const getSeatState = (seatId, row) => {
     if (occupiedSeats.includes(seatId)) return "ocupado";
     if (selectedSeats.includes(seatId)) return "seleccionado";
@@ -68,6 +69,7 @@ export default function SeatMap({
                   {COLS.map((col) => {
                     const seatId = `${row}${col}`;
                     const state = getSeatState(seatId, row);
+                    // El pasillo se representa después de la quinta butaca de cada fila.
                     const hasAisle = col === 5;
 
                     return (

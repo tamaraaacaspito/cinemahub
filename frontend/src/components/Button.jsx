@@ -21,6 +21,7 @@ const SIZES = {
   lg: "px-space-lg py-3 text-label-lg rounded-xl",
 };
 
+/** Botón común que acepta las props nativas y aplica estilos por variante y tamaño. */
 export default function Button({
   children,
   variant = "primary",

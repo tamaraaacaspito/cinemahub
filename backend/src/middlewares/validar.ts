@@ -1,3 +1,4 @@
+/** Valida y normaliza el cuerpo JSON con Zod antes de que llegue al controlador. */
 import type { RequestHandler } from "express";
 import type { ZodTypeAny } from "zod";
 import { HttpError } from "../lib/httpError";

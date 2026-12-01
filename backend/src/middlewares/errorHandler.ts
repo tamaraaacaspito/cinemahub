@@ -1,7 +1,9 @@
+/** Convierte rutas inexistentes y errores de validacion o ejecucion en respuestas JSON HTTP coherentes. */
 import type { ErrorRequestHandler, RequestHandler } from "express";
 import { ZodError } from "zod";
 import { HttpError } from "../lib/httpError";
 
+/** Expone notFound como parte de la infraestructura compartida del backend. */
 export const notFound: RequestHandler = () => {
   throw new HttpError(404, "Ruta no encontrada");
 };

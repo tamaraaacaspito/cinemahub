@@ -1,3 +1,4 @@
+/** Restringe el acceso a los roles indicados despues de comprobar que hay una sesion autenticada. */
 import type { RequestHandler } from "express";
 import type { RolUsuario } from "@prisma/client";
 import { HttpError } from "../lib/httpError";

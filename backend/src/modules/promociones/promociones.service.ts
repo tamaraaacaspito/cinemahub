@@ -1,3 +1,4 @@
+/** Reglas de negocio y operaciones de base de datos del modulo de consulta y administracion de promociones. */
 import type { EstadoGeneral, Prisma } from "@prisma/client";
 import type { z } from "zod";
 import { HttpError } from "../../lib/httpError";
@@ -20,6 +21,7 @@ function presentar(p: Promocion) {
   };
 }
 
+/** Consulta promociones y filtra por estado, con visibilidad ampliada para administradores. */
 export async function listarPromociones(esAdmin: boolean, estado?: "ACTIVO" | "INACTIVO" | "TODOS") {
   const ahora = new Date();
   const where: Prisma.PromocionWhereInput = esAdmin
@@ -32,10 +34,12 @@ export async function listarPromociones(esAdmin: boolean, estado?: "ACTIVO" | "I
   return lista.map(presentar);
 }
 
+/** Guarda una promocion despues de recibir datos validados. */
 export async function crearPromocion(d: z.infer<typeof promocionBody>) {
   return presentar(await prisma.promocion.create({ data: d }));
 }
 
+/** Comprueba que la promocion exista y guarda sus nuevos datos. */
 export async function actualizarPromocion(id: number, d: z.infer<typeof promocionBody>) {
   const existe = await prisma.promocion.findUnique({ where: { id }, select: { id: true } });
   if (!existe) throw new HttpError(404, "Promoción no encontrada");

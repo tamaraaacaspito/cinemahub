@@ -1,3 +1,4 @@
+// Pruebas de integración HTTP: arrancan la app en un puerto efímero y usan la base configurada.
 const { describe, it, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
@@ -9,6 +10,7 @@ let server;
 let baseUrl;
 
 before(async () => {
+  // El puerto 0 permite que el sistema operativo elija un puerto libre para la prueba.
   await new Promise((resolve) => {
     server = http.createServer(app);
     server.listen(0, "127.0.0.1", () => {
@@ -20,6 +22,7 @@ before(async () => {
 });
 
 after(async () => {
+  // Cierra conexiones abiertas para que el proceso de pruebas termine limpiamente.
   if (server) {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -27,6 +30,7 @@ after(async () => {
 });
 
 async function request(path, options = {}) {
+  // Centraliza la serialización JSON y devuelve el estado junto con el cuerpo parseado.
   const res = await fetch(`${baseUrl}${path}`, {
     ...options,
     headers: {
@@ -39,12 +43,14 @@ async function request(path, options = {}) {
 }
 
 describe("CinemaHub API — Pruebas de integración", () => {
+  // Verifica que la app responda antes de depender de una sesión o datos de catálogo.
   it("GET /health responde estado ok", async () => {
     const { status, data } = await request("/health");
     assert.equal(status, 200);
     assert.deepEqual(data, { estado: "ok" });
   });
 
+  // Una contraseña incorrecta debe producir un error de autenticación sin filtrar datos.
   it("POST /api/v1/auth/login rechaza credenciales inválidas con 401", async () => {
     const { status, data } = await request("/api/v1/auth/login", {
       method: "POST",
@@ -57,6 +63,7 @@ describe("CinemaHub API — Pruebas de integración", () => {
     assert.ok(data.error?.mensaje);
   });
 
+  // Recorre el flujo de autorización: anónimo, rol cliente sin permiso y administrador autorizado.
   it("Login ADMIN y control de acceso por rol en /api/v1/salas", async () => {
     const unauth = await request("/api/v1/salas");
     assert.equal(unauth.status, 401);
@@ -92,6 +99,7 @@ describe("CinemaHub API — Pruebas de integración", () => {
     assert.ok(Array.isArray(ok.data.salas));
   });
 
+  // Confirma que el catálogo público responde y conserva los nombres de propiedades de la API.
   it("GET /api/v1/peliculas devuelve el catálogo en camelCase", async () => {
     const { status, data } = await request("/api/v1/peliculas");
     assert.equal(status, 200);

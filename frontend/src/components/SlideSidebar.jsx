@@ -2,12 +2,14 @@ import React, { useEffect } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
+/** Menú lateral compartido: filtra enlaces por rol y se cierra con Escape o al navegar. */
 export default function SlideSidebar({ open, onClose }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
     if (!open) return;
+    // Escucha Escape solo mientras el cajón está abierto y retira el listener al cerrarlo.
     const onKey = (e) => {
       if (e.key === "Escape") onClose?.();
     };

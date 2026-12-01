@@ -7,6 +7,7 @@ const prisma = new PrismaClient();
 const FILAS = "ABCDEFGHIJ";
 const LIMPIEZA_MIN = 30; // RN-17
 
+// Borra los datos en orden inverso a las relaciones para poder reconstruir el escenario de demostración.
 async function limpiar() {
     // Orden inverso a las dependencias. SOLO para desarrollo.
     await prisma.reembolso.deleteMany();
@@ -24,6 +25,7 @@ async function limpiar() {
     await prisma.usuario.deleteMany();
 }
 
+// Crea cuentas de ejemplo para probar cada rol; todas usan la misma clave de desarrollo.
 async function crearUsuarios() {
     const clave = await bcrypt.hash("Cinemahub123!", 10); // contraseña de desarrollo
     const datos: { nombre: string; email: string; rol: RolUsuario }[] = [
@@ -37,6 +39,7 @@ async function crearUsuarios() {
     }
 }
 
+// Crea salas y genera una fila por cada asiento indicado en sus dimensiones.
 async function crearSalas() {
     const definiciones = [
         { nombre: "Sala 1 IMAX", formato: "IMAX", filas: 10, columnas: 12 },
@@ -60,6 +63,7 @@ async function crearSalas() {
     return salas;
 }
 
+// Inserta películas de demostración y devuelve un mapa que facilita asociarlas a funciones.
 async function crearPeliculas() {
     const datos = [
         { titulo: "Duna: Parte Dos", duracionMin: 166, clasificacion: "+14", generos: ["Ciencia Ficción", "Acción"] },
@@ -81,6 +85,7 @@ async function crearPeliculas() {
     return mapa;
 }
 
+// Carga un inventario inicial para probar el flujo de compra de dulcería.
 async function crearProductos() {
     await prisma.producto.createMany({
         data: [
@@ -94,6 +99,7 @@ async function crearProductos() {
     });
 }
 
+// Crea promociones activas durante los próximos tres meses para probar ambos tipos de descuento.
 async function crearPromociones() {
     const desde = new Date();
     const hasta = new Date();
@@ -106,7 +112,8 @@ async function crearPromociones() {
     });
 }
 
-// Crea una función y sus filas de asiento_funcion (una por asiento de la sala)
+// Crea una función y sus filas de asiento_funcion (una por asiento de la sala).
+// El intervalo incluye el tiempo de limpieza para que las funciones de una sala no se solapen.
 async function crearFuncion(opts: {
     peliculaId: number;
     duracionMin: number;
@@ -139,6 +146,7 @@ async function crearFuncion(opts: {
     });
 }
 
+// Programa varias películas en salas y horarios concretos; falla pronto si falta una sala o película.
 async function crearFunciones(salas: { id: number }[], peliculas: Map<string, { id: number; duracionMin: number }>) {
     const [s1, s2, s3] = salas;
     if (!s1 || !s2 || !s3) {
@@ -174,6 +182,7 @@ async function crearFunciones(salas: { id: number }[], peliculas: Map<string, { 
     }
 }
 
+// Orquesta el seed completo. Se bloquea en producción porque empieza borrando los datos existentes.
 async function main() {
     if (process.env.NODE_ENV === "production") {
         throw new Error("El seed borra datos: no se ejecuta en producción.");

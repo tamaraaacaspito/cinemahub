@@ -12,6 +12,7 @@ const ROLE_HOME = {
   CLIENTE: "/",
 };
 
+/** Formulario de ingreso: autentica con el contexto y devuelve a la ruta previa o al inicio del rol. */
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -23,12 +24,14 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  // Evita la recarga nativa, presenta el estado de envío y muestra errores de la API.
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setSubmitting(true);
     try {
       const usuario = await login(email, password);
+      // ProtectedRoute guarda aquí el destino que la persona intentó abrir antes de autenticarse.
       const from = location.state?.from;
       navigate(from || ROLE_HOME[usuario.rol] || "/", { replace: true });
     } catch (err) {

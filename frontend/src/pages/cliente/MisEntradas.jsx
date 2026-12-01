@@ -5,12 +5,14 @@ import Button from "../../components/Button";
 import Modal from "../../components/Modal";
 import { apiFetch } from "../../api/client";
 
+/** Billetera del cliente: enumera compras confirmadas y muestra sus entradas QR en un diálogo. */
 export default function MisEntradas() {
   const [ventas, setVentas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedEntradas, setSelectedEntradas] = useState(null);
 
   useEffect(() => {
+    // Solo se muestran ventas completadas; si falla la consulta, la lista queda vacía.
     apiFetch("/ventas?estado=CONFIRMADA")
       .then((res) => setVentas(res.ventas || []))
       .catch(() => setVentas([]))
@@ -19,6 +21,7 @@ export default function MisEntradas() {
 
   const openQr = async (ventaId) => {
     try {
+      // Las entradas se consultan bajo demanda para no descargar sus datos si no se abren.
       const res = await apiFetch(`/ventas/${ventaId}/entradas`);
       setSelectedEntradas({ ventaId, entradas: res.entradas || [] });
     } catch {

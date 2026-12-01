@@ -1,9 +1,11 @@
+/** Rutas HTTP del modulo de catalogo y administracion de productos; definen endpoints y aplican validacion y controles de acceso. */
 import { Router } from "express";
 import { authOpcional } from "../../middlewares/authOpcional";
 import { requireAuth } from "../../middlewares/requireAuth";
 import { requireRol } from "../../middlewares/requireRol";
 import { actualizar, cambiarEstado, cambiarStock, crear, listar } from "./productos.controller";
 
+// Router del modulo: los middlewares se ejecutan en el orden declarado antes del controlador.
 export const productosRouter = Router();
 
 productosRouter.get("/", authOpcional, listar);

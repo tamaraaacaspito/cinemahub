@@ -1,5 +1,7 @@
+/** Esquemas Zod del modulo de catalogo y administracion de peliculas; definen las entradas aceptadas por la API. */
 import { z } from "zod";
 
+/** Valida los campos y restricciones de export const peliculaBody = z.object antes de ejecutar la operacion. */
 export const peliculaBody = z.object({
   titulo: z.string({ message: "El título es obligatorio" }).trim().min(1, "El título es obligatorio").max(150),
   sinopsis: z.string({ message: "La sinopsis es obligatoria" }).trim().min(1, "La sinopsis es obligatoria").max(2000),
@@ -12,6 +14,7 @@ export const peliculaBody = z.object({
   posterUrl: z.string().trim().url("La URL del póster no es válida").nullish(),
 });
 
+/** Valida los campos y restricciones de export const peliculasQuery = z.object antes de ejecutar la operacion. */
 export const peliculasQuery = z.object({
   genero: z.string().trim().min(1).optional(),
   q: z.string().trim().min(1).optional(),

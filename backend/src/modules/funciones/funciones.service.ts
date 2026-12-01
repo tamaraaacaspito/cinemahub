@@ -1,3 +1,4 @@
+/** Reglas de negocio y operaciones de base de datos del modulo de programacion y consulta de funciones. */
 import { Prisma, type EstadoFuncion } from "@prisma/client";
 import { fechaDesdeTexto, fechaLima } from "../../lib/fechas";
 import { HttpError } from "../../lib/httpError";
@@ -76,6 +77,7 @@ const deberiaSerFutura = (inicio: Date) => {
   if (inicio.getTime() <= Date.now()) throw new HttpError(400, "La función debe empezar en el futuro");
 };
 
+/** Busca funciones segun filtros y limita la informacion segun si quien consulta es administrador. */
 export async function listarFunciones(q: FuncionesQuery, esAdmin: boolean) {
   const where: Prisma.FuncionWhereInput = {};
   if (q.fecha) where.fecha = fechaDesdeTexto(q.fecha);
@@ -96,12 +98,14 @@ export async function listarFunciones(q: FuncionesQuery, esAdmin: boolean) {
   return funciones.map(presentar);
 }
 
+/** Carga una funcion y sus datos relacionados o devuelve un error si no existe. */
 export async function obtenerFuncion(id: number) {
   const f = await prisma.funcion.findUnique({ where: { id }, include: incluir() });
   if (!f) throw new HttpError(404, "Función no encontrada");
   return presentar(f);
 }
 
+/** Valida sala, pelicula y horario antes de guardar la funcion y crear su disponibilidad por asiento. */
 export async function crearFuncion(d: CrearFuncionBody) {
   const [pelicula, sala] = await Promise.all([
     prisma.pelicula.findUnique({ where: { id: d.peliculaId } }),
@@ -135,6 +139,7 @@ export async function crearFuncion(d: CrearFuncionBody) {
   return obtenerFuncion(id);
 }
 
+/** Comprueba que la funcion exista y aplica los cambios permitidos tras validar conflictos de horario. */
 export async function actualizarFuncion(id: number, d: ActualizarFuncionBody) {
   await prisma.$transaction(async (tx) => {
     const f = await tx.funcion.findUnique({ where: { id }, include: { pelicula: true } });
@@ -184,6 +189,7 @@ export async function actualizarFuncion(id: number, d: ActualizarFuncionBody) {
   return obtenerFuncion(id);
 }
 
+/** Cancela la funcion y aplica las reglas de negocio asociadas a sus reservas y ventas. */
 export async function cancelarFuncion(id: number) {
   const reembolsos = await prisma.$transaction(async (tx) => {
     const f = await tx.funcion.findUnique({ where: { id } });
@@ -204,6 +210,7 @@ export async function cancelarFuncion(id: number) {
   return { funcion: await obtenerFuncion(id), reembolsosCreados: reembolsos };
 }
 
+/** Cambia el horario de la funcion solo si el nuevo horario cumple las reglas de programacion. */
 export async function reprogramarFuncion(id: number, horaInicio: Date) {
   const reembolsos = await prisma.$transaction(async (tx) => {
     const f = await tx.funcion.findUnique({ where: { id }, include: { pelicula: true } });

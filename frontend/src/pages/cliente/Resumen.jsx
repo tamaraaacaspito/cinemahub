@@ -5,6 +5,7 @@ import Card from "../../components/Card";
 import Button from "../../components/Button";
 import { apiFetch } from "../../api/client";
 
+/** Resumen de compra: añade productos, calcula importes y confirma venta y pago. */
 export default function Resumen() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -17,6 +18,7 @@ export default function Resumen() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    // El catálogo de dulcería es opcional; si no está disponible, se puede continuar solo con entradas.
     apiFetch("/productos")
       .then((res) => setProductos(res.productos || []))
       .catch(() => {});
@@ -42,6 +44,7 @@ export default function Resumen() {
   }
 
   const updateQty = (id, delta) => {
+    // El límite inferior en cero impide cantidades negativas en el carrito.
     setDulceriaQty((prev) => ({
       ...prev,
       [id]: Math.max(0, (prev[id] || 0) + delta),
@@ -58,6 +61,7 @@ export default function Resumen() {
     setError("");
     setSubmitting(true);
     try {
+      // Convierte el mapa local de cantidades en el formato de líneas que espera el endpoint de ventas.
       const itemsProductos = Object.entries(dulceriaQty)
         .filter(([, qty]) => qty > 0)
         .map(([productoId, cantidad]) => ({
@@ -73,6 +77,7 @@ export default function Resumen() {
         }),
       });
 
+      // La compra y su pago son operaciones separadas; solo se navega tras completar ambas.
       await apiFetch(`/ventas/${ventaRes.venta.id}/pago`, {
         method: "POST",
         body: JSON.stringify({

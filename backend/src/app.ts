@@ -1,3 +1,4 @@
+/** Configura Express, los middlewares globales, la comprobacion de salud y el montaje de rutas de la API. */
 import cors from "cors";
 import express from "express";
 import { env } from "./config/env";

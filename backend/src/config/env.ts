@@ -1,3 +1,4 @@
+/** Carga y valida la configuracion de entorno antes de que arranque la aplicacion. */
 import "dotenv/config";
 import { z } from "zod";
 

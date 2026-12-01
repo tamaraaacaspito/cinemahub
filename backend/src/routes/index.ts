@@ -1,3 +1,4 @@
+/** Agrupa las rutas de cada modulo bajo el prefijo comun de la API. */
 import { Router } from "express";
 import { authRouter } from "../modules/auth/auth.routes";
 import { dulceriaRouter } from "../modules/dulceria/dulceria.routes";
@@ -11,6 +12,7 @@ import { salasRouter } from "../modules/salas/salas.routes";
 import { usuariosRouter } from "../modules/usuarios/usuarios.routes";
 import { ventasRouter } from "../modules/ventas/ventas.routes";
 
+// Router del modulo: los middlewares se ejecutan en el orden declarado antes del controlador.
 export const apiRouter = Router();
 apiRouter.get("/", (_req, res) => {
     res.json({ nombre: "Cinemahub API", version: "1.0.0", estado: "ok", docs: "docs/openapi.yaml" });

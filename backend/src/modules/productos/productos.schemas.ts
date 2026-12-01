@@ -1,3 +1,4 @@
+/** Esquemas Zod del modulo de catalogo y administracion de productos; definen las entradas aceptadas por la API. */
 import { z } from "zod";
 
 const precio = z.coerce
@@ -9,6 +10,7 @@ const precio = z.coerce
 const nombre = z.string({ message: "El nombre es obligatorio" }).trim().min(1, "El nombre es obligatorio").max(80);
 const categoria = z.string({ message: "La categoría es obligatoria" }).trim().min(1, "La categoría es obligatoria").max(40);
 
+/** Valida los campos y restricciones de export const crearProductoBody = z.object antes de ejecutar la operacion. */
 export const crearProductoBody = z.object({
   nombre,
   categoria,
@@ -17,6 +19,7 @@ export const crearProductoBody = z.object({
 });
 
 // El stock no se edita aquí: tiene su propio endpoint
+/** Valida los campos y restricciones de export const actualizarProductoBody = z.object antes de ejecutar la operacion. */
 export const actualizarProductoBody = z.object({ nombre, categoria, precio });
 
 // O fijas el stock exacto (conteo de inventario) o sumas/restas una cantidad (reposición, merma)
@@ -29,6 +32,7 @@ export const stockBody = z
     message: "Envía solo `stock` (valor exacto) o solo `ajuste` (+/- cantidad)",
   });
 
+/** Valida los campos y restricciones de export const productosQuery = z.object antes de ejecutar la operacion. */
 export const productosQuery = z.object({
   categoria: z.string().trim().min(1).optional(),
   // Solo lo respetan ADMIN y DULCERO; los demás siempre ven los ACTIVOS

@@ -2,11 +2,13 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// PostgreSQL almacena el estado operativo; Prisma genera el cliente tipado usado por los servicios.
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
+// Roles reconocidos por la API; los middlewares usan estos valores para autorizar rutas.
 enum RolUsuario {
   CLIENTE
   TAQUILLERO
@@ -14,11 +16,13 @@ enum RolUsuario {
   ADMIN
 }
 
+// Estado lógico compartido por entidades que se desactivan sin borrar su historial.
 enum EstadoGeneral {
   ACTIVO
   INACTIVO
 }
 
+// Estados del ciclo de vida de una función programada.
 enum EstadoFuncion {
   PROGRAMADA
   CANCELADA
@@ -26,46 +30,54 @@ enum EstadoFuncion {
   FINALIZADA
 }
 
+// Estado de un asiento para una función concreta (no es el estado permanente del asiento físico).
 enum EstadoAsientoFuncion {
   DISPONIBLE
   RESERVADO
   VENDIDO
 }
 
+// Forma de calcular el descuento al aplicar una promoción.
 enum TipoPromocion {
   PORCENTAJE
   MONTO
 }
 
+// La venta queda pendiente hasta completar el pago o rechazarlo.
 enum EstadoVenta {
   PENDIENTE
   CONFIRMADA
   RECHAZADA
 }
 
+// Métodos de pago admitidos en taquilla y en compras en línea.
 enum MetodoPago {
   EFECTIVO
   TARJETA
   YAPE
 }
 
+// Estado de preparación/entrega de los productos incluidos en una venta.
 enum EstadoEntrega {
   PENDIENTE
   ENTREGADO
 }
 
+// Ciclo de vida de una entrada asociada a un asiento vendido.
 enum EstadoEntrada {
   VALIDA
   ANULADA
   ELEGIBLE_REEMBOLSO
 }
 
+// Resolución administrativa de una solicitud de reembolso.
 enum EstadoReembolso {
   SOLICITADO
   APROBADO
   RECHAZADO
 }
 
+// Cuenta de acceso. Una persona puede comprar como cliente o registrar ventas como personal.
 model Usuario {
   id                Int              @id @default(autoincrement())
   nombre            String
@@ -80,6 +92,7 @@ model Usuario {
   @@map("usuario")
 }
 
+// Información del catálogo; sus funciones se consultan desde la relación inversa.
 model Pelicula {
   id            Int           @id @default(autoincrement())
   titulo        String
@@ -94,6 +107,7 @@ model Pelicula {
   @@map("pelicula")
 }
 
+// Sala física y dimensiones que se usan para generar sus asientos.
 model Sala {
   id        Int           @id @default(autoincrement())
   nombre    String
@@ -107,6 +121,7 @@ model Sala {
   @@map("sala")
 }
 
+// Asiento físico identificado de forma única dentro de una sala.
 model Asiento {
   id             Int              @id @default(autoincrement())
   salaId         Int              @map("sala_id")
@@ -120,6 +135,7 @@ model Asiento {
   @@map("asiento")
 }
 
+// Proyección de una película en una sala, con intervalo reservado y precio propio.
 model Funcion {
   id              Int              @id @default(autoincrement())
   peliculaId      Int              @map("pelicula_id")
@@ -139,6 +155,7 @@ model Funcion {
   @@map("funcion")
 }
 
+// Disponibilidad de un asiento para una función; aquí se guardan reservas temporales y ventas.
 model AsientoFuncion {
   id             Int                  @id @default(autoincrement())
   funcionId      Int                  @map("funcion_id")
@@ -157,6 +174,7 @@ model AsientoFuncion {
   @@map("asiento_funcion")
 }
 
+// Artículo vendible en dulcería; el stock se descuenta al confirmar una venta.
 model Producto {
   id             Int             @id @default(autoincrement())
   nombre         String
@@ -169,6 +187,7 @@ model Producto {
   @@map("producto")
 }
 
+// Regla de descuento con periodo de vigencia que puede asociarse a una venta.
 model Promocion {
   id           Int           @id @default(autoincrement())
   nombre       String
@@ -182,6 +201,7 @@ model Promocion {
   @@map("promocion")
 }
 
+// Cabecera de compra: reúne importes, participantes, pago y detalles relacionados.
 model Venta {
   id              Int              @id @default(autoincrement())
   vendedorId      Int?             @map("vendedor_id") // taquillero (venta presencial)
@@ -210,6 +230,7 @@ model Venta {
   @@map("venta")
 }
 
+// Línea de producto de la venta; conserva el precio histórico y el estado de entrega.
 model VentaProducto {
   ventaId        Int           @map("venta_id")
   productoId     Int           @map("producto_id")
@@ -225,6 +246,7 @@ model VentaProducto {
   @@map("venta_producto")
 }
 
+// Entrada emitida por asiento vendido; el código único permite identificarla en el acceso.
 model Entrada {
   id        Int           @id @default(autoincrement())
   ventaId   Int           @map("venta_id")
@@ -241,6 +263,7 @@ model Entrada {
   @@map("entrada")
 }
 
+// Documento emitido una vez confirmada la venta.
 model Comprobante {
   id      Int      @id @default(autoincrement())
   ventaId Int      @unique @map("venta_id")
@@ -252,6 +275,7 @@ model Comprobante {
   @@map("comprobante")
 }
 
+// Solicitud y decisión de devolución vinculada con la venta original.
 model Reembolso {
   id      Int             @id @default(autoincrement())
   ventaId Int             @map("venta_id")

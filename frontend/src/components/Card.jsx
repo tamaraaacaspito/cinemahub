@@ -1,5 +1,6 @@
 import React from "react";
 
+/** Contenedor visual reutilizable; permite ajustar variante, relleno y clases adicionales. */
 export default function Card({
   children,
   className = "",

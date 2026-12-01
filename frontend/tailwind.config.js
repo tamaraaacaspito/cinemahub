@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  // La clase `dark` activa el modo oscuro; Tailwind analiza la página y todos los componentes fuente.
   darkMode: "class",
   content: [
     "./index.html",
@@ -7,6 +8,7 @@ export default {
   ],
   theme: {
     extend: {
+      // Tokens de color, radios, espaciado y tipografía que usan las clases de la interfaz.
       colors: {
         "surface": "#111319",
         "surface-dim": "#111319",

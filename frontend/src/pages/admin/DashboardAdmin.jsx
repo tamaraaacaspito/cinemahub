@@ -5,12 +5,14 @@ import Card from "../../components/Card";
 import DataTable from "../../components/DataTable";
 import { apiFetch } from "../../api/client";
 
+/** Panel ejecutivo: combina películas, ventas y reembolsos para resumir la operación. */
 export default function DashboardAdmin() {
   const [peliculas, setPeliculas] = useState([]);
   const [ventas, setVentas] = useState([]);
   const [reembolsos, setReembolsos] = useState([]);
 
   useEffect(() => {
+    // Las tres fuentes se solicitan juntas porque alimentan secciones independientes del tablero.
     Promise.all([
       apiFetch("/peliculas"),
       apiFetch("/ventas"),
@@ -25,6 +27,7 @@ export default function DashboardAdmin() {
   }, []);
 
   const confirmadas = ventas.filter((v) => v.estado === "CONFIRMADA");
+  // Los indicadores se derivan de las respuestas para no duplicar datos en el estado del componente.
   const ingresosTotal = confirmadas.reduce((s, v) => s + Number(v.total), 0);
 
   const kpis = [

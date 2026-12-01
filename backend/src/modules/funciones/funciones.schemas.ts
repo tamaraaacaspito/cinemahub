@@ -1,3 +1,4 @@
+/** Esquemas Zod del modulo de programacion y consulta de funciones; definen las entradas aceptadas por la API. */
 import { z } from "zod";
 
 // Hora de inicio con zona horaria explícita, p. ej. "2026-12-10T19:00:00-05:00"
@@ -13,6 +14,7 @@ const precio = z.coerce
   .max(1000)
   .transform((n) => Math.round(n * 100) / 100);
 
+/** Valida los campos y restricciones de export const crearFuncionBody = z.object antes de ejecutar la operacion. */
 export const crearFuncionBody = z.object({
   peliculaId: z.coerce.number().int().positive(),
   salaId: z.coerce.number().int().positive(),
@@ -29,8 +31,10 @@ export const actualizarFuncionBody = z
   })
   .refine((d) => Object.keys(d).length > 0, { message: "Envía al menos un campo para actualizar" });
 
+/** Valida los campos y restricciones de export const reprogramarBody = z.object antes de ejecutar la operacion. */
 export const reprogramarBody = z.object({ horaInicio });
 
+/** Valida los campos y restricciones de export const funcionesQuery = z.object antes de ejecutar la operacion. */
 export const funcionesQuery = z.object({
   fecha: z
     .string()

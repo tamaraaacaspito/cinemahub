@@ -1,3 +1,4 @@
+/** Reglas de negocio y operaciones de base de datos del modulo de catalogo y administracion de productos. */
 import type { EstadoGeneral, Prisma } from "@prisma/client";
 import type { z } from "zod";
 import { HttpError } from "../../lib/httpError";
@@ -20,6 +21,7 @@ function presentar(p: Producto, personal: boolean) {
   return personal ? { ...base, stock: p.stock, estado: p.estado, stockBajo: p.stock <= UMBRAL_STOCK_BAJO } : base;
 }
 
+/** Consulta productos segun filtros; la respuesta incluye datos de inventario cuando consulta personal autorizado. */
 export async function listarProductos(q: z.infer<typeof productosQuery>, personal: boolean) {
   const where: Prisma.ProductoWhereInput = {};
   if (!personal || !q.estado) where.estado = "ACTIVO";
@@ -31,10 +33,12 @@ export async function listarProductos(q: z.infer<typeof productosQuery>, persona
   return productos.map((p) => presentar(p, personal));
 }
 
+/** Valida y guarda un producto nuevo en el catalogo. */
 export async function crearProducto(d: z.infer<typeof crearProductoBody>) {
   return presentar(await prisma.producto.create({ data: d }), true);
 }
 
+/** Comprueba la existencia del producto y guarda los campos editables. */
 export async function actualizarProducto(id: number, d: z.infer<typeof actualizarProductoBody>) {
   const existe = await prisma.producto.findUnique({ where: { id }, select: { id: true } });
   if (!existe) throw new HttpError(404, "Producto no encontrado");
@@ -49,6 +53,7 @@ export async function cambiarEstadoProducto(id: number, estado: EstadoGeneral) {
   return presentar(await prisma.producto.update({ where: { id }, data: { estado } }), true);
 }
 
+/** Ajusta el inventario y evita que una salida deje el stock por debajo de cero. */
 export async function cambiarStock(id: number, d: z.infer<typeof stockBody>) {
   const existe = await prisma.producto.findUnique({ where: { id }, select: { id: true } });
   if (!existe) throw new HttpError(404, "Producto no encontrado");
