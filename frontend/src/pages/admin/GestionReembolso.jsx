@@ -32,7 +32,11 @@ export default function GestionReembolso() {
 
   const columns = [
     { key: "id", label: "ID" },
-    { key: "ventaId", label: "Venta" },
+    {
+      key: "ventaId",
+      label: "Venta",
+      render: (r) => r.venta?.id ?? "-",
+    },
     {
       key: "monto",
       label: "Monto",

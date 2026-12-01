@@ -1,106 +1,39 @@
 openapi: 3.0.3
 info:
-  title: CinemaHub API
+  title: Cinemahub API
   version: 1.0.0
-  description: Contrato oficial de la API REST de CinemaHub (Auth, Catálogo, Reservas, Ventas, Dulcería, Reembolsos y Usuarios).
+  description: |
+    API REST de Cinemahub (venta de entradas de cine). Contrato generado a partir de las rutas y
+    esquemas de validación de `backend/src/modules/*`.
+
+    - Todas las rutas cuelgan de `/api/v1`.
+    - Autenticación: `Authorization: Bearer <token>` (JWT devuelto por `/auth/login`).
+    - Errores: siempre `{ "error": { "mensaje": string, "detalles": any } }`.
+    - Fechas y horas en ISO 8601 con zona, p. ej. `2026-12-10T19:00:00-05:00`.
+    - Los importes son números en soles (S/.) con 2 decimales.
 servers:
   - url: http://localhost:3000/api/v1
-    description: Servidor local de desarrollo
+    description: Desarrollo local
 
-components:
-  securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
-  schemas:
-    ErrorResponse:
-      type: object
-      properties:
-        error:
-          type: object
-          properties:
-            mensaje:
-              type: string
-            detalles:
-              type: array
-              items:
-                type: object
-    Usuario:
-      type: object
-      properties:
-        id:
-          type: integer
-        nombre:
-          type: string
-        email:
-          type: string
-        rol:
-          type: string
-          enum: [CLIENTE, TAQUILLERO, DULCERO, ADMIN]
-        estado:
-          type: string
-          enum: [ACTIVO, INACTIVO]
-    Pelicula:
-      type: object
-      properties:
-        id:
-          type: integer
-        titulo:
-          type: string
-        sinopsis:
-          type: string
-        duracionMin:
-          type: integer
-        clasificacion:
-          type: string
-        generos:
-          type: array
-          items:
-            type: string
-        posterUrl:
-          type: string
-          nullable: true
-        estado:
-          type: string
-          enum: [ACTIVO, INACTIVO]
-        formatos:
-          type: array
-          items:
-            type: string
-        tieneFunciones:
-          type: boolean
-    Funcion:
-      type: object
-      properties:
-        id:
-          type: integer
-        peliculaId:
-          type: integer
-        salaId:
-          type: integer
-        fecha:
-          type: string
-          format: date-time
-        horaInicio:
-          type: string
-          format: date-time
-        horaFin:
-          type: string
-          format: date-time
-        precio:
-          type: number
-        estado:
-          type: string
-          enum: [PROGRAMADA, CANCELADA, REPROGRAMADA, FINALIZADA]
-        asientosDisponibles:
-          type: integer
+tags:
+  - { name: Auth }
+  - { name: Películas }
+  - { name: Salas }
+  - { name: Funciones }
+  - { name: Reservas }
+  - { name: Productos }
+  - { name: Promociones }
+  - { name: Dulcería }
+  - { name: Ventas }
+  - { name: Reembolsos }
+  - { name: Usuarios }
 
 paths:
+  # ------------------------------------------------------------------ AUTH
   /auth/register:
     post:
-      summary: Registrar un usuario cliente
       tags: [Auth]
+      summary: Registrar un cliente (el rol siempre es CLIENTE)
       requestBody:
         required: true
         content:
@@ -109,18 +42,17 @@ paths:
               type: object
               required: [nombre, email, password]
               properties:
-                nombre: { type: string }
+                nombre: { type: string, minLength: 2, maxLength: 80 }
                 email: { type: string, format: email }
-                password: { type: string, minLength: 8 }
+                password: { type: string, minLength: 8, maxLength: 72 }
       responses:
-        "201": { description: Usuario registrado y token emitido }
-        "400": { description: Datos inválidos }
-        "409": { description: El correo ya existe }
-
+        "201": { description: "Cuenta creada", content: { application/json: { schema: { $ref: "#/components/schemas/AuthRespuesta" } } } }
+        "400": { $ref: "#/components/responses/Invalido" }
+        "409": { $ref: "#/components/responses/Conflicto" }
   /auth/login:
     post:
-      summary: Iniciar sesión
       tags: [Auth]
+      summary: Iniciar sesión
       requestBody:
         required: true
         content:
@@ -132,295 +64,957 @@ paths:
                 email: { type: string, format: email }
                 password: { type: string }
       responses:
-        "200": { description: Token JWT y perfil de usuario }
-        "401": { description: Credenciales inválidas }
-
+        "200": { description: "Sesión iniciada", content: { application/json: { schema: { $ref: "#/components/schemas/AuthRespuesta" } } } }
+        "400": { $ref: "#/components/responses/Invalido" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { description: "Cuenta inactiva", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /auth/me:
     get:
-      summary: Perfil del usuario autenticado
       tags: [Auth]
+      summary: Perfil del usuario con sesión
       security: [{ bearerAuth: [] }]
       responses:
-        "200": { description: Perfil del usuario }
-        "401": { description: No autenticado }
+        "200":
+          description: Perfil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  usuario: { $ref: "#/components/schemas/Usuario" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
 
+  # ------------------------------------------------------------- PELÍCULAS
   /peliculas:
     get:
-      summary: Listar películas (público; ADMIN puede filtrar por estado)
-      tags: [Catálogo]
+      tags: [Películas]
+      summary: Listar películas (público; solo ACTIVO salvo que sea ADMIN)
+      description: Sesión opcional. Solo un ADMIN puede usar `estado` distinto de ACTIVO.
+      security: [{}, { bearerAuth: [] }]
       parameters:
-        - in: query
-          name: genero
-          schema: { type: string }
-        - in: query
-          name: q
-          schema: { type: string }
-        - in: query
-          name: enCartelera
-          schema: { type: boolean }
+        - { name: genero, in: query, schema: { type: string } }
+        - { name: q, in: query, description: "Búsqueda por título", schema: { type: string } }
+        - { name: estado, in: query, description: "Solo ADMIN", schema: { type: string, enum: [ACTIVO, INACTIVO, TODOS] } }
+        - { name: enCartelera, in: query, description: "true = solo con funciones futuras", schema: { type: string, enum: ["true", "false"] } }
       responses:
-        "200": { description: Lista de películas }
+        "200":
+          description: Lista de películas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  peliculas: { type: array, items: { $ref: "#/components/schemas/Pelicula" } }
     post:
+      tags: [Películas]
       summary: Crear película (ADMIN)
-      tags: [Catálogo]
       security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PeliculaEntrada" } } } }
       responses:
-        "201": { description: Película creada }
-
+        "201": { description: "Creada", content: { application/json: { schema: { type: object, properties: { pelicula: { $ref: "#/components/schemas/Pelicula" } } } } } }
+        "400": { $ref: "#/components/responses/Invalido" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
   /peliculas/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
     get:
+      tags: [Películas]
       summary: Detalle de película
-      tags: [Catálogo]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer }
+      security: [{}, { bearerAuth: [] }]
       responses:
-        "200": { description: Película encontrada }
-        "404": { description: No encontrada }
+        "200": { description: "Película", content: { application/json: { schema: { type: object, properties: { pelicula: { $ref: "#/components/schemas/Pelicula" } } } } } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
     put:
+      tags: [Películas]
       summary: Actualizar película (ADMIN)
-      tags: [Catálogo]
       security: [{ bearerAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PeliculaEntrada" } } } }
       responses:
-        "200": { description: Película actualizada }
-
+        "200": { description: "Actualizada", content: { application/json: { schema: { type: object, properties: { pelicula: { $ref: "#/components/schemas/Pelicula" } } } } } }
+        "400": { $ref: "#/components/responses/Invalido" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
   /peliculas/{id}/estado:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
     patch:
-      summary: Activar o desactivar película (ADMIN)
-      tags: [Catálogo]
+      tags: [Películas]
+      summary: Activar/desactivar película (RN-16, ADMIN)
       security: [{ bearerAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CambioEstado" } } } }
       responses:
-        "200": { description: Estado actualizado }
+        "200": { description: "Estado actualizado", content: { application/json: { schema: { type: object, properties: { pelicula: { $ref: "#/components/schemas/Pelicula" } } } } } }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
 
+  # ----------------------------------------------------------------- SALAS
   /salas:
     get:
+      tags: [Salas]
       summary: Listar salas (ADMIN)
-      tags: [Salas]
       security: [{ bearerAuth: [] }]
       responses:
-        "200": { description: Lista de salas }
+        "200": { description: "Salas", content: { application/json: { schema: { type: object, properties: { salas: { type: array, items: { $ref: "#/components/schemas/Sala" } } } } } } }
+        "403": { $ref: "#/components/responses/Prohibido" }
     post:
-      summary: Crear sala con sus asientos (ADMIN)
       tags: [Salas]
+      summary: Crear sala y generar sus asientos (filas A..Z x columnas 1..N, ADMIN)
       security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, filas, columnas]
+              properties:
+                nombre: { type: string, maxLength: 60 }
+                formato: { type: string, default: 2D, example: IMAX }
+                filas: { type: integer, minimum: 1, maximum: 26 }
+                columnas: { type: integer, minimum: 1, maximum: 30 }
       responses:
-        "201": { description: Sala creada }
+        "201": { description: "Creada", content: { application/json: { schema: { type: object, properties: { sala: { $ref: "#/components/schemas/Sala" } } } } } }
+        "400": { $ref: "#/components/responses/Invalido" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+  /salas/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    put:
+      tags: [Salas]
+      summary: Editar nombre y formato (el tamaño no se edita, ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre]
+              properties:
+                nombre: { type: string }
+                formato: { type: string }
+      responses:
+        "200": { description: "Actualizada", content: { application/json: { schema: { type: object, properties: { sala: { $ref: "#/components/schemas/Sala" } } } } } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+  /salas/{id}/estado:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    patch:
+      tags: [Salas]
+      summary: Activar/desactivar sala (no si tiene funciones futuras, ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CambioEstado" } } } }
+      responses:
+        "200": { description: "Estado actualizado", content: { application/json: { schema: { type: object, properties: { sala: { $ref: "#/components/schemas/Sala" } } } } } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
 
+  # -------------------------------------------------------------- FUNCIONES
   /funciones:
     get:
-      summary: Listar funciones programadas
       tags: [Funciones]
+      summary: Listar funciones
+      description: Público = solo vigentes y futuras de películas/salas activas. ADMIN puede filtrar por `salaId` y `estado`.
+      security: [{}, { bearerAuth: [] }]
       parameters:
-        - in: query
-          name: fecha
-          schema: { type: string, example: "2026-12-20" }
-        - in: query
-          name: peliculaId
-          schema: { type: integer }
+        - { name: fecha, in: query, schema: { type: string, format: date, example: "2026-12-10" } }
+        - { name: peliculaId, in: query, schema: { type: integer } }
+        - { name: salaId, in: query, description: "Solo ADMIN", schema: { type: integer } }
+        - { name: estado, in: query, description: "Solo ADMIN", schema: { $ref: "#/components/schemas/EstadoFuncion" } }
       responses:
-        "200": { description: Lista de funciones }
+        "200": { description: "Funciones", content: { application/json: { schema: { type: object, properties: { funciones: { type: array, items: { $ref: "#/components/schemas/Funcion" } } } } } } }
     post:
-      summary: Programar función validando cruces de horario + 30m limpieza (ADMIN)
       tags: [Funciones]
+      summary: "Crear función (valida RN-17: sin cruces + 30 min de limpieza, ADMIN)"
       security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [peliculaId, salaId, horaInicio, precio]
+              properties:
+                peliculaId: { type: integer }
+                salaId: { type: integer }
+                horaInicio: { type: string, format: date-time, example: "2026-12-10T19:00:00-05:00" }
+                precio: { type: number, example: 18.5 }
       responses:
-        "201": { description: Función creada }
-        "409": { description: Conflicto de horario en la sala }
-
+        "201": { description: "Creada", content: { application/json: { schema: { type: object, properties: { funcion: { $ref: "#/components/schemas/Funcion" } } } } } }
+        "400": { $ref: "#/components/responses/Invalido" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "409": { description: "Sala ocupada en ese horario (detalles.conflicto)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /funciones/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
     get:
-      summary: Detalle de función
       tags: [Funciones]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer }
+      summary: Detalle de función
       responses:
-        "200": { description: Detalle de función }
-
-  /funciones/{id}/asientos:
-    get:
-      summary: Mapa de asientos con estado DISPONIBLE / RESERVADO / VENDIDO
-      tags: [Reservas]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer }
+        "200": { description: "Función", content: { application/json: { schema: { type: object, properties: { funcion: { $ref: "#/components/schemas/Funcion" } } } } } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+    put:
+      tags: [Funciones]
+      summary: Editar función sin asientos reservados/vendidos (ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                peliculaId: { type: integer }
+                horaInicio: { type: string, format: date-time }
+                precio: { type: number }
       responses:
-        "200": { description: Mapa de butacas }
-
-  /funciones/{id}/reservas:
+        "200": { description: "Actualizada", content: { application/json: { schema: { type: object, properties: { funcion: { $ref: "#/components/schemas/Funcion" } } } } } }
+        "400": { $ref: "#/components/responses/Invalido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+  /funciones/{id}/cancelar:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
     post:
-      summary: Reservar temporalmente asientos (CLIENTE, TAQUILLERO, ADMIN)
-      tags: [Reservas]
+      tags: [Funciones]
+      summary: Cancelar función; las entradas vendidas pasan a ELEGIBLE_REEMBOLSO (RN-18, ADMIN)
       security: [{ bearerAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer }
       responses:
-        "200": { description: Reserva registrada con expiración }
-        "409": { description: Asientos no disponibles }
-    delete:
-      summary: Liberar reserva propia en la función
-      tags: [Reservas]
+        "200": { description: "Cancelada", content: { application/json: { schema: { $ref: "#/components/schemas/FuncionConReembolsos" } } } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+  /funciones/{id}/reprogramar:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [Funciones]
+      summary: Reprogramar función; genera reembolsos para las ventas afectadas (RN-18, ADMIN)
       security: [{ bearerAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [horaInicio]
+              properties:
+                horaInicio: { type: string, format: date-time }
       responses:
-        "200": { description: Reserva liberada }
+        "200": { description: "Reprogramada", content: { application/json: { schema: { $ref: "#/components/schemas/FuncionConReembolsos" } } } }
+        "400": { $ref: "#/components/responses/Invalido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
 
-  /funciones/{id}/reservas/mia:
+  # --------------------------------------------------------------- RESERVAS
+  /funciones/{id}/asientos:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
     get:
-      summary: Consultar reserva vigente propia y segundosRestantes
       tags: [Reservas]
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer }
+      summary: "Mapa de asientos de la función (sesión opcional: marca los propios con esMio)"
+      security: [{}, { bearerAuth: [] }]
       responses:
-        "200": { description: Reserva vigente }
+        "200": { description: "Mapa", content: { application/json: { schema: { $ref: "#/components/schemas/MapaAsientos" } } } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+  /funciones/{id}/reservas:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [Reservas]
+      summary: Reservar asientos temporalmente (RN-03/04/05; CLIENTE, TAQUILLERO, ADMIN)
+      description: Atómica, reemplaza la reserva previa del usuario en esa función y no reinicia el plazo (RESERVA_MINUTOS).
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [asientos]
+              properties:
+                asientos:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  items: { type: string, pattern: "^[A-Z][0-9]{1,2}$", example: A5 }
+      responses:
+        "201": { description: "Reserva creada", content: { application/json: { schema: { type: object, properties: { reserva: { $ref: "#/components/schemas/Reserva" } } } } } }
+        "400": { $ref: "#/components/responses/Invalido" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "409": { description: "Asientos no disponibles (detalles.noDisponibles) o función no vigente", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    delete:
+      tags: [Reservas]
+      summary: Liberar mi reserva en la función
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: "Liberada", content: { application/json: { schema: { type: object, properties: { liberados: { type: integer } } } } } }
+  /funciones/{id}/reservas/mia:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      tags: [Reservas]
+      summary: Mi reserva vigente en la función (null si no hay)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: "Reserva o null", content: { application/json: { schema: { type: object, properties: { reserva: { allOf: [{ $ref: "#/components/schemas/Reserva" }], nullable: true } } } } } }
 
+  # -------------------------------------------------------------- PRODUCTOS
   /productos:
     get:
+      tags: [Productos]
       summary: Listar productos de dulcería
-      tags: [Dulcería]
+      description: Público/cliente = solo ACTIVO sin stock. ADMIN y DULCERO ven además stock, estado y stockBajo.
+      security: [{}, { bearerAuth: [] }]
+      parameters:
+        - { name: categoria, in: query, schema: { type: string } }
+        - { name: estado, in: query, description: "Solo ADMIN/DULCERO", schema: { type: string, enum: [ACTIVO, INACTIVO, TODOS] } }
+        - { name: stockBajo, in: query, description: "Solo ADMIN/DULCERO (stock <= 10)", schema: { type: string, enum: ["true", "false"] } }
       responses:
-        "200": { description: Lista de productos }
-
+        "200": { description: "Productos", content: { application/json: { schema: { type: object, properties: { productos: { type: array, items: { $ref: "#/components/schemas/Producto" } } } } } } }
+    post:
+      tags: [Productos]
+      summary: Crear producto (ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, categoria, precio]
+              properties:
+                nombre: { type: string, maxLength: 80 }
+                categoria: { type: string, maxLength: 40 }
+                precio: { type: number }
+                stock: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "201": { description: "Creado", content: { application/json: { schema: { type: object, properties: { producto: { $ref: "#/components/schemas/Producto" } } } } } }
+        "400": { $ref: "#/components/responses/Invalido" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+  /productos/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    put:
+      tags: [Productos]
+      summary: Editar nombre, categoría y precio (ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, categoria, precio]
+              properties:
+                nombre: { type: string }
+                categoria: { type: string }
+                precio: { type: number }
+      responses:
+        "200": { description: "Actualizado", content: { application/json: { schema: { type: object, properties: { producto: { $ref: "#/components/schemas/Producto" } } } } } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+  /productos/{id}/estado:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    patch:
+      tags: [Productos]
+      summary: Activar/desactivar producto (RN-16, ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CambioEstado" } } } }
+      responses:
+        "200": { description: "Estado actualizado", content: { application/json: { schema: { type: object, properties: { producto: { $ref: "#/components/schemas/Producto" } } } } } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
   /productos/{id}/stock:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
     patch:
-      summary: Actualizar stock de producto (ADMIN, DULCERO)
-      tags: [Dulcería]
+      tags: [Productos]
+      summary: Fijar stock exacto o ajustar (+/-) (ADMIN, DULCERO)
+      description: Enviar solo `stock` o solo `ajuste`.
       security: [{ bearerAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                stock: { type: integer, minimum: 0 }
+                ajuste: { type: integer, description: "Distinto de 0; positivo = reposición, negativo = merma" }
       responses:
-        "200": { description: Stock actualizado }
+        "200": { description: "Stock actualizado", content: { application/json: { schema: { type: object, properties: { producto: { $ref: "#/components/schemas/Producto" } } } } } }
+        "400": { $ref: "#/components/responses/Invalido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
 
-  /dulceria/pedidos:
-    get:
-      summary: Listar pedidos de dulcería pendientes/entregados (DULCERO, ADMIN)
-      tags: [Dulcería]
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200": { description: Lista de pedidos }
-
-  /dulceria/pedidos/{ventaId}/entregar:
-    patch:
-      summary: Marcar pedido de dulcería como entregado (DULCERO, ADMIN)
-      tags: [Dulcería]
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - in: path
-          name: ventaId
-          required: true
-          schema: { type: integer }
-      responses:
-        "200": { description: Pedido marcado como entregado }
-
+  # ------------------------------------------------------------ PROMOCIONES
   /promociones:
     get:
-      summary: Listar promociones vigentes (requiere sesión)
       tags: [Promociones]
+      summary: "Listar promociones (cliente/taquillero: vigentes hoy; ADMIN: todas, filtra por estado)"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: estado, in: query, description: "Solo ADMIN", schema: { type: string, enum: [ACTIVO, INACTIVO, TODOS] } }
+      responses:
+        "200": { description: "Promociones", content: { application/json: { schema: { type: object, properties: { promociones: { type: array, items: { $ref: "#/components/schemas/Promocion" } } } } } } }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+    post:
+      tags: [Promociones]
+      summary: Crear promoción (ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PromocionEntrada" } } } }
+      responses:
+        "201": { description: "Creada", content: { application/json: { schema: { type: object, properties: { promocion: { $ref: "#/components/schemas/Promocion" } } } } } }
+        "400": { $ref: "#/components/responses/Invalido" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+  /promociones/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    put:
+      tags: [Promociones]
+      summary: Actualizar promoción (ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PromocionEntrada" } } } }
+      responses:
+        "200": { description: "Actualizada", content: { application/json: { schema: { type: object, properties: { promocion: { $ref: "#/components/schemas/Promocion" } } } } } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+  /promociones/{id}/estado:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    patch:
+      tags: [Promociones]
+      summary: Activar/desactivar promoción (ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CambioEstado" } } } }
+      responses:
+        "200": { description: "Estado actualizado", content: { application/json: { schema: { type: object, properties: { promocion: { $ref: "#/components/schemas/Promocion" } } } } } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  # --------------------------------------------------------------- DULCERÍA
+  /dulceria/pedidos:
+    get:
+      tags: [Dulcería]
+      summary: Pedidos de dulcería de ventas pagadas (DULCERO, ADMIN)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: estado, in: query, schema: { type: string, enum: [PENDIENTE, ENTREGADO], default: PENDIENTE } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200": { description: "Pedidos", content: { application/json: { schema: { type: object, properties: { pedidos: { type: array, items: { $ref: "#/components/schemas/PedidoDulceria" } } } } } } }
+        "403": { $ref: "#/components/responses/Prohibido" }
+  /dulceria/pedidos/{ventaId}/entregar:
+    parameters:
+      - { name: ventaId, in: path, required: true, schema: { type: integer } }
+    patch:
+      tags: [Dulcería]
+      summary: Marcar el pedido como entregado (DULCERO, ADMIN)
       security: [{ bearerAuth: [] }]
       responses:
-        "200": { description: Lista de promociones }
+        "200": { description: "Entregado", content: { application/json: { schema: { type: object, properties: { pedido: { $ref: "#/components/schemas/PedidoDulceria" } } } } } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
 
+  # ----------------------------------------------------------------- VENTAS
   /ventas:
     get:
-      summary: Listar ventas (CLIENTE: propias, TAQUILLERO: vendidas, ADMIN: todas)
       tags: [Ventas]
+      summary: Listar ventas (ADMIN todas, TAQUILLERO las suyas, CLIENTE las suyas)
       security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: estado, in: query, schema: { $ref: "#/components/schemas/EstadoVenta" } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
       responses:
-        "200": { description: Lista de ventas }
+        "200": { description: "Ventas", content: { application/json: { schema: { type: object, properties: { ventas: { type: array, items: { $ref: "#/components/schemas/Venta" } } } } } } }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
     post:
-      summary: Crear venta PENDIENTE desde la reserva vigente
       tags: [Ventas]
+      summary: Armar la venta (PENDIENTE) desde la reserva vigente + dulcería + promoción
+      description: Requiere reserva vigente del usuario en la función. Calcula subtotal, descuento y total (RN-09). Si el usuario ya tenía un carrito pendiente en esa función, lo descarta.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [funcionId]
+              properties:
+                funcionId: { type: integer }
+                productos:
+                  type: array
+                  maxItems: 20
+                  default: []
+                  items:
+                    type: object
+                    required: [productoId, cantidad]
+                    properties:
+                      productoId: { type: integer }
+                      cantidad: { type: integer, minimum: 1, maximum: 20 }
+                promocionId: { type: integer }
+                clienteNombre: { type: string, description: "Solo ventas presenciales (TAQUILLERO/ADMIN)" }
+                clienteDoc: { type: string, description: "Solo ventas presenciales" }
+      responses:
+        "201": { description: "Venta pendiente", content: { application/json: { schema: { type: object, properties: { venta: { $ref: "#/components/schemas/Venta" } } } } } }
+        "400": { $ref: "#/components/responses/Invalido" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "409": { description: "Sin reserva vigente, función no vigente o stock insuficiente", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /ventas/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      tags: [Ventas]
+      summary: Detalle de venta
       security: [{ bearerAuth: [] }]
       responses:
-        "201": { description: Venta pendiente creada }
-
+        "200": { description: "Venta", content: { application/json: { schema: { type: object, properties: { venta: { $ref: "#/components/schemas/Venta" } } } } } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
   /ventas/{id}/pago:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
     post:
-      summary: Procesar pago simulado (APROBADO o RECHAZADO)
       tags: [Ventas]
+      summary: Registrar el pago (simulado). APROBADO confirma; RECHAZADO libera asientos (RN-10, RN-11)
+      description: |
+        APROBADO ejecuta en una transacción: asientos a VENDIDO, descuento de stock (RN-08),
+        entradas (RN-12) y comprobante (RN-14). Si la reserva venció, la venta se rechaza y responde 409.
+        EFECTIVO solo lo puede registrar personal de taquilla.
       security: [{ bearerAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [metodo, resultado]
+              properties:
+                metodo: { $ref: "#/components/schemas/MetodoPago" }
+                resultado: { type: string, enum: [APROBADO, RECHAZADO] }
       responses:
-        "200": { description: Pago procesado }
-        "409": { description: Conflicto de stock, reserva vencida o pago duplicado }
-
+        "200": { description: "Venta con su nuevo estado", content: { application/json: { schema: { type: object, properties: { venta: { $ref: "#/components/schemas/Venta" } } } } } }
+        "400": { $ref: "#/components/responses/Invalido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { description: "Venta ya procesada, reserva vencida o stock insuficiente", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /ventas/{id}/entradas:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
     get:
-      summary: Obtener entradas emitidas de una venta confirmada
       tags: [Ventas]
+      summary: Entradas de una venta confirmada
       security: [{ bearerAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer }
       responses:
-        "200": { description: Entradas con código QR }
-
+        "200": { description: "Entradas", content: { application/json: { schema: { type: object, properties: { entradas: { type: array, items: { $ref: "#/components/schemas/Entrada" } } } } } } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
   /ventas/{id}/comprobante:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
     get:
-      summary: Obtener comprobante emitido de una venta confirmada
       tags: [Ventas]
+      summary: Comprobante de pago de una venta confirmada
       security: [{ bearerAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer }
       responses:
-        "200": { description: Comprobante }
+        "200": { description: "Comprobante", content: { application/json: { schema: { $ref: "#/components/schemas/Comprobante" } } } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
 
+  # ------------------------------------------------------------- REEMBOLSOS
   /reembolsos:
     get:
-      summary: Listar reembolsos (ADMIN o CLIENTE)
       tags: [Reembolsos]
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200": { description: Lista de reembolsos }
-
-  /reembolsos/{id}:
-    patch:
-      summary: Aprobar o rechazar reembolso (ADMIN)
-      tags: [Reembolsos]
+      summary: Listar reembolsos (ADMIN todos; CLIENTE solo los de sus compras)
       security: [{ bearerAuth: [] }]
       parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer }
+        - { name: estado, in: query, schema: { $ref: "#/components/schemas/EstadoReembolso" } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
       responses:
-        "200": { description: Reembolso resuelto }
+        "200": { description: "Reembolsos", content: { application/json: { schema: { type: object, properties: { reembolsos: { type: array, items: { $ref: "#/components/schemas/Reembolso" } } } } } } }
+        "403": { $ref: "#/components/responses/Prohibido" }
+  /reembolsos/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    patch:
+      tags: [Reembolsos]
+      summary: Aprobar o rechazar un reembolso solicitado (RN-18, ADMIN)
+      description: Aprobar anula las entradas (y libera el asiento si la función sigue en pie). No se puede rechazar si la función fue cancelada.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado: { type: string, enum: [APROBADO, RECHAZADO] }
+      responses:
+        "200": { description: "Resuelto", content: { application/json: { schema: { type: object, properties: { reembolso: { $ref: "#/components/schemas/Reembolso" } } } } } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+
+  # --------------------------------------------------------------- USUARIOS
+  /usuarios:
+    get:
+      tags: [Usuarios]
+      summary: Listar usuarios (ADMIN)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: rol, in: query, schema: { $ref: "#/components/schemas/Rol" } }
+        - { name: estado, in: query, schema: { type: string, enum: [ACTIVO, INACTIVO] } }
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        "200": { description: "Usuarios", content: { application/json: { schema: { type: object, properties: { usuarios: { type: array, items: { $ref: "#/components/schemas/Usuario" } } } } } } }
+        "403": { $ref: "#/components/responses/Prohibido" }
+    post:
+      tags: [Usuarios]
+      summary: Crear usuario con cualquier rol (ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, email, password, rol]
+              properties:
+                nombre: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8, maxLength: 72 }
+                rol: { $ref: "#/components/schemas/Rol" }
+      responses:
+        "201": { description: "Creado", content: { application/json: { schema: { type: object, properties: { usuario: { $ref: "#/components/schemas/Usuario" } } } } } }
+        "400": { $ref: "#/components/responses/Invalido" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+  /usuarios/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    put:
+      tags: [Usuarios]
+      summary: Editar usuario (password opcional; si falta se conserva) (ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, email, rol]
+              properties:
+                nombre: { type: string }
+                email: { type: string, format: email }
+                rol: { $ref: "#/components/schemas/Rol" }
+                password: { type: string, minLength: 8, maxLength: 72 }
+      responses:
+        "200": { description: "Actualizado", content: { application/json: { schema: { type: object, properties: { usuario: { $ref: "#/components/schemas/Usuario" } } } } } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+  /usuarios/{id}/estado:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    patch:
+      tags: [Usuarios]
+      summary: Activar/desactivar usuario (RN-16; debe quedar un ADMIN activo)
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CambioEstado" } } } }
+      responses:
+        "200": { description: "Estado actualizado", content: { application/json: { schema: { type: object, properties: { usuario: { $ref: "#/components/schemas/Usuario" } } } } } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+
+  responses:
+    Invalido: { description: "Datos inválidos", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NoAutenticado: { description: "Falta el token o es inválido", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Prohibido: { description: "El rol no tiene permiso", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NoEncontrado: { description: "No encontrado", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Conflicto: { description: "Conflicto con el estado actual", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            mensaje: { type: string }
+            detalles: {}
+    Rol: { type: string, enum: [CLIENTE, TAQUILLERO, DULCERO, ADMIN] }
+    EstadoGeneral: { type: string, enum: [ACTIVO, INACTIVO] }
+    EstadoFuncion: { type: string, enum: [PROGRAMADA, CANCELADA, REPROGRAMADA, FINALIZADA] }
+    EstadoVenta: { type: string, enum: [PENDIENTE, CONFIRMADA, RECHAZADA] }
+    EstadoReembolso: { type: string, enum: [SOLICITADO, APROBADO, RECHAZADO] }
+    MetodoPago: { type: string, enum: [EFECTIVO, TARJETA, YAPE] }
+    CambioEstado:
+      type: object
+      required: [estado]
+      properties:
+        estado: { $ref: "#/components/schemas/EstadoGeneral" }
+
+    Usuario:
+      type: object
+      properties:
+        id: { type: integer }
+        nombre: { type: string }
+        email: { type: string, format: email }
+        rol: { $ref: "#/components/schemas/Rol" }
+        estado: { $ref: "#/components/schemas/EstadoGeneral" }
+    AuthRespuesta:
+      type: object
+      properties:
+        usuario: { $ref: "#/components/schemas/Usuario" }
+        token: { type: string }
+
+    Pelicula:
+      type: object
+      properties:
+        id: { type: integer }
+        titulo: { type: string }
+        sinopsis: { type: string }
+        duracionMin: { type: integer }
+        clasificacion: { type: string, enum: [APT, "+14", "+18"] }
+        generos: { type: array, items: { type: string } }
+        posterUrl: { type: string, nullable: true }
+        estado: { $ref: "#/components/schemas/EstadoGeneral" }
+        formatos: { type: array, items: { type: string }, description: "Formatos de sala con funciones futuras (2D, IMAX...)" }
+        tieneFunciones: { type: boolean }
+    PeliculaEntrada:
+      type: object
+      required: [titulo, sinopsis, duracionMin, clasificacion, generos]
+      properties:
+        titulo: { type: string, maxLength: 150 }
+        sinopsis: { type: string, maxLength: 2000 }
+        duracionMin: { type: integer, minimum: 1, maximum: 600 }
+        clasificacion: { type: string, enum: [APT, "+14", "+18"] }
+        generos: { type: array, minItems: 1, maxItems: 5, items: { type: string } }
+        posterUrl: { type: string, format: uri, nullable: true }
+
+    Sala:
+      type: object
+      properties:
+        id: { type: integer }
+        nombre: { type: string }
+        formato: { type: string }
+        filas: { type: integer }
+        columnas: { type: integer }
+        estado: { $ref: "#/components/schemas/EstadoGeneral" }
+        totalAsientos: { type: integer }
+
+    Funcion:
+      type: object
+      properties:
+        id: { type: integer }
+        peliculaId: { type: integer }
+        salaId: { type: integer }
+        fecha: { type: string, format: date }
+        horaInicio: { type: string, format: date-time }
+        horaFin: { type: string, format: date-time, description: "Inicio + duración + 30 min de limpieza (RN-17)" }
+        precio: { type: number }
+        estado: { $ref: "#/components/schemas/EstadoFuncion" }
+        asientosDisponibles: { type: integer }
+        pelicula:
+          type: object
+          properties:
+            id: { type: integer }
+            titulo: { type: string }
+            duracionMin: { type: integer }
+            clasificacion: { type: string }
+            posterUrl: { type: string, nullable: true }
+        sala:
+          type: object
+          properties:
+            id: { type: integer }
+            nombre: { type: string }
+            formato: { type: string }
+    FuncionConReembolsos:
+      type: object
+      properties:
+        funcion: { $ref: "#/components/schemas/Funcion" }
+        reembolsosCreados: { type: integer }
+
+    MapaAsientos:
+      type: object
+      properties:
+        funcion:
+          type: object
+          properties:
+            id: { type: integer }
+            estado: { $ref: "#/components/schemas/EstadoFuncion" }
+            horaInicio: { type: string, format: date-time }
+            precio: { type: number }
+            pelicula: { type: object, properties: { id: { type: integer }, titulo: { type: string } } }
+            sala:
+              type: object
+              properties:
+                id: { type: integer }
+                nombre: { type: string }
+                formato: { type: string }
+                filas: { type: integer }
+                columnas: { type: integer }
+        asientos:
+          type: array
+          items:
+            type: object
+            properties:
+              codigo: { type: string, example: A5 }
+              fila: { type: string }
+              numero: { type: integer }
+              estado: { type: string, enum: [DISPONIBLE, RESERVADO, VENDIDO] }
+              esMio: { type: boolean }
+        reservaMia:
+          type: object
+          nullable: true
+          properties:
+            expiraEn: { type: string, format: date-time }
+    Reserva:
+      type: object
+      properties:
+        funcionId: { type: integer }
+        asientos: { type: array, items: { type: string } }
+        expiraEn: { type: string, format: date-time }
+        segundosRestantes: { type: integer }
+        subtotalEntradas: { type: number }
+
+    Producto:
+      type: object
+      description: Los campos stock, estado y stockBajo solo se devuelven a ADMIN/DULCERO.
+      properties:
+        id: { type: integer }
+        nombre: { type: string }
+        categoria: { type: string }
+        precio: { type: number }
+        disponible: { type: boolean }
+        stock: { type: integer }
+        estado: { $ref: "#/components/schemas/EstadoGeneral" }
+        stockBajo: { type: boolean }
+
+    Promocion:
+      type: object
+      properties:
+        id: { type: integer }
+        nombre: { type: string }
+        tipo: { type: string, enum: [PORCENTAJE, MONTO] }
+        valor: { type: number }
+        vigenteDesde: { type: string, format: date-time }
+        vigenteHasta: { type: string, format: date-time }
+        estado: { $ref: "#/components/schemas/EstadoGeneral" }
+        vigente: { type: boolean }
+    PromocionEntrada:
+      type: object
+      required: [nombre, tipo, valor, vigenteDesde, vigenteHasta]
+      properties:
+        nombre: { type: string, maxLength: 80 }
+        tipo: { type: string, enum: [PORCENTAJE, MONTO] }
+        valor: { type: number, description: "Si es PORCENTAJE, máximo 100" }
+        vigenteDesde: { type: string, format: date-time }
+        vigenteHasta: { type: string, format: date-time }
+
+    FuncionResumen:
+      type: object
+      nullable: true
+      properties:
+        id: { type: integer }
+        estado: { $ref: "#/components/schemas/EstadoFuncion" }
+        horaInicio: { type: string, format: date-time }
+        pelicula: { type: object, properties: { id: { type: integer }, titulo: { type: string }, posterUrl: { type: string, nullable: true } } }
+        sala: { type: object, properties: { id: { type: integer }, nombre: { type: string }, formato: { type: string } } }
+    LineaProducto:
+      type: object
+      properties:
+        productoId: { type: integer }
+        nombre: { type: string }
+        cantidad: { type: integer }
+        precioUnitario: { type: number }
+        subtotal: { type: number }
+        estadoEntrega: { type: string, enum: [PENDIENTE, ENTREGADO] }
+    Venta:
+      type: object
+      properties:
+        id: { type: integer }
+        estado: { $ref: "#/components/schemas/EstadoVenta" }
+        fecha: { type: string, format: date-time }
+        metodoPago: { allOf: [{ $ref: "#/components/schemas/MetodoPago" }], nullable: true }
+        subtotal: { type: number }
+        descuento: { type: number }
+        total: { type: number }
+        cliente:
+          type: object
+          properties:
+            nombre: { type: string, nullable: true }
+            documento: { type: string, nullable: true }
+        promocion: { type: object, nullable: true, properties: { id: { type: integer }, nombre: { type: string } } }
+        comprobante: { type: object, nullable: true, properties: { numero: { type: string, example: B001-00000012 }, fecha: { type: string, format: date-time } } }
+        funcion: { $ref: "#/components/schemas/FuncionResumen" }
+        asientos: { type: array, items: { type: string } }
+        productos: { type: array, items: { $ref: "#/components/schemas/LineaProducto" } }
+        expiraReservaEn: { type: string, format: date-time, nullable: true, description: "Solo mientras la venta está PENDIENTE" }
+
+    Entrada:
+      type: object
+      properties:
+        id: { type: integer }
+        codigo: { type: string, example: CH-A1B2C3D4E5F6 }
+        estado: { type: string, enum: [VALIDA, ANULADA, ELEGIBLE_REEMBOLSO] }
+        asiento: { type: string, example: A5 }
+        funcion: { $ref: "#/components/schemas/FuncionResumen" }
+    Comprobante:
+      type: object
+      properties:
+        comprobante: { type: object, properties: { numero: { type: string }, fecha: { type: string, format: date-time } } }
+        metodoPago: { $ref: "#/components/schemas/MetodoPago" }
+        cliente: { type: object, properties: { nombre: { type: string, nullable: true }, documento: { type: string, nullable: true } } }
+        funcion: { $ref: "#/components/schemas/FuncionResumen" }
+        entradas:
+          type: object
+          nullable: true
+          properties:
+            asientos: { type: array, items: { type: string } }
+            precioUnitario: { type: number }
+            subtotal: { type: number }
+        productos: { type: array, items: { $ref: "#/components/schemas/LineaProducto" } }
+        promocion: { type: object, nullable: true, properties: { id: { type: integer }, nombre: { type: string } } }
+        subtotal: { type: number }
+        descuento: { type: number }
+        total: { type: number }
+
+    PedidoDulceria:
+      type: object
+      properties:
+        ventaId: { type: integer }
+        comprobante: { type: string, nullable: true }
+        fecha: { type: string, format: date-time }
+        cliente: { type: string, nullable: true }
+        funcion:
+          type: object
+          nullable: true
+          properties:
+            horaInicio: { type: string, format: date-time }
+            pelicula: { type: object, properties: { titulo: { type: string } } }
+            sala: { type: object, properties: { nombre: { type: string } } }
+        estadoEntrega: { type: string, enum: [PENDIENTE, ENTREGADO] }
+        productos:
+          type: array
+          items:
+            type: object
+            properties:
+              productoId: { type: integer }
+              nombre: { type: string }
+              cantidad: { type: integer }
+              estadoEntrega: { type: string, enum: [PENDIENTE, ENTREGADO] }
+              entregadoEn: { type: string, format: date-time, nullable: true }
+
+    Reembolso:
+      type: object
+      properties:
+        id: { type: integer }
+        estado: { $ref: "#/components/schemas/EstadoReembolso" }
+        monto: { type: number, description: "Entradas afectadas x precio de la función (sin descuentos ni dulcería)" }
+        fecha: { type: string, format: date-time }
+        venta:
+          type: object
+          properties:
+            id: { type: integer }
+            total: { type: number }
+            metodoPago: { allOf: [{ $ref: "#/components/schemas/MetodoPago" }], nullable: true }
+            cliente:
+              type: object
+              properties:
+                nombre: { type: string, nullable: true }
+                email: { type: string, nullable: true }
+        funcion: { $ref: "#/components/schemas/FuncionResumen" }
+        entradas:
+          type: array
+          items:
+            type: object
+            properties:
+              asiento: { type: string }
+              estado: { type: string, enum: [VALIDA, ANULADA, ELEGIBLE_REEMBOLSO] }

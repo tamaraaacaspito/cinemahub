@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link, NavLink } from "react-router-dom";
+import SlideSidebar from "./SlideSidebar";
 
 const ADMIN_LINKS = [
   { to: "/admin", label: "Dashboard", icon: "dashboard", end: true },
@@ -11,8 +12,20 @@ const ADMIN_LINKS = [
 ];
 
 export default function AdminSidebar() {
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
   return (
-    <aside className="fixed left-0 top-0 h-full w-64 lg:w-72 bg-surface-container-low z-40 hidden md:flex flex-col justify-between border-r border-outline-variant/20">
+    <>
+      <button
+        type="button"
+        onClick={() => setDrawerOpen(true)}
+        className="md:hidden fixed top-4 left-4 z-40 w-10 h-10 rounded-xl bg-surface-container-high border border-outline-variant/30 flex items-center justify-center text-on-surface shadow-lg"
+        aria-label="Abrir menú lateral"
+      >
+        <span className="material-symbols-outlined text-[22px]">menu</span>
+      </button>
+      <SlideSidebar open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+      <aside className="fixed left-0 top-0 h-full w-64 lg:w-72 bg-surface-container-low z-40 hidden md:flex flex-col justify-between border-r border-outline-variant/20">
       <div className="flex flex-col">
         <div className="h-16 px-space-lg flex items-center gap-space-sm border-b border-outline-variant/15">
           <Link to="/" className="flex items-center gap-space-sm">
@@ -82,5 +95,6 @@ export default function AdminSidebar() {
         </Link>
       </div>
     </aside>
+    </>
   );
 }

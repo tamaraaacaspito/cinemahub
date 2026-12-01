@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Card from "../../components/Card";
 import Button from "../../components/Button";
+import SlideSidebar from "../../components/SlideSidebar";
 import { useAuth } from "../../context/AuthContext";
 
 const ROLE_HOME = {
@@ -20,6 +21,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -38,6 +40,15 @@ export default function Login() {
 
   return (
     <div className="min-h-screen bg-surface text-on-surface flex items-center justify-center p-space-md relative overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setDrawerOpen(true)}
+        className="fixed top-4 left-4 z-40 w-10 h-10 rounded-xl bg-surface-container-high border border-outline-variant/30 flex items-center justify-center text-on-surface shadow-lg"
+        aria-label="Abrir menú lateral"
+      >
+        <span className="material-symbols-outlined text-[22px]">menu</span>
+      </button>
+      <SlideSidebar open={drawerOpen} onClose={() => setDrawerOpen(false)} />
       <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-primary-container/15 blur-3xl pointer-events-none" />
       <Card className="w-full max-w-md border border-outline-variant/25 relative z-10">
         <div className="text-center mb-space-lg">

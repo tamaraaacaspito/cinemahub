@@ -4,11 +4,13 @@ import Card from "../../components/Card";
 import Button from "../../components/Button";
 import SeatMap from "../../components/SeatMap";
 import Modal from "../../components/Modal";
+import SlideSidebar from "../../components/SlideSidebar";
 import { apiFetch } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
 
 export default function TaquillaPOS() {
   const { user, logout } = useAuth();
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [funciones, setFunciones] = useState([]);
   const [selectedFuncionId, setSelectedFuncionId] = useState(null);
   const [occupiedSeats, setOccupiedSeats] = useState([]);
@@ -89,6 +91,14 @@ export default function TaquillaPOS() {
       <header className="fixed top-0 left-0 w-full z-40 bg-surface/90 backdrop-blur-xl border-b border-outline-variant/20">
         <div className="h-16 px-space-md lg:px-margin flex items-center justify-between gap-space-md">
           <div className="flex items-center gap-space-md">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="w-9 h-9 rounded-xl bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface transition-colors"
+              aria-label="Abrir menú lateral"
+            >
+              <span className="material-symbols-outlined text-[22px]">menu</span>
+            </button>
             <Link to="/" className="flex items-center gap-space-xs">
               <span className="material-symbols-outlined text-primary-container text-[26px]">
                 theaters
@@ -263,6 +273,7 @@ export default function TaquillaPOS() {
           </select>
         </div>
       </Modal>
+      <SlideSidebar open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </div>
   );
 }

@@ -12,6 +12,9 @@ import { usuariosRouter } from "../modules/usuarios/usuarios.routes";
 import { ventasRouter } from "../modules/ventas/ventas.routes";
 
 export const apiRouter = Router();
+apiRouter.get("/", (_req, res) => {
+    res.json({ nombre: "Cinemahub API", version: "1.0.0", estado: "ok", docs: "docs/openapi.yaml" });
+});
 
 apiRouter.use("/auth", authRouter);
 apiRouter.use("/peliculas", peliculasRouter);

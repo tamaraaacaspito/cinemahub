@@ -76,7 +76,7 @@ export default function Asientos() {
           funcion,
           selectedSeats,
           subtotalEntradas: subtotal,
-          expiraEn: res.expiraEn,
+          expiraEn: res.reserva?.expiraEn,
         },
       });
     } catch (err) {

@@ -1,10 +1,12 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import SlideSidebar from "./SlideSidebar";
 
 export default function Navbar({ searchQuery = "", onSearchChange }) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const navLinkClass = ({ isActive }) =>
     isActive
@@ -12,10 +14,19 @@ export default function Navbar({ searchQuery = "", onSearchChange }) {
       : "font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface transition-colors px-space-sm py-space-xs";
 
   return (
-    <header className="fixed top-0 left-0 w-full z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.25)] border-b border-outline-variant/15">
-      <div className="h-16 w-full px-space-md lg:px-margin flex items-center justify-between gap-space-md">
-        <div className="flex items-center gap-space-lg">
-          <Link
+    <>
+      <header className="fixed top-0 left-0 w-full z-40 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.25)] border-b border-outline-variant/15">
+        <div className="h-16 w-full px-space-md lg:px-margin flex items-center justify-between gap-space-md">
+          <div className="flex items-center gap-space-sm lg:gap-space-lg">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="w-9 h-9 rounded-xl bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface transition-colors"
+              aria-label="Abrir menú lateral"
+            >
+              <span className="material-symbols-outlined text-[22px]">menu</span>
+            </button>
+            <Link
             to="/"
             className="flex items-center gap-space-xs font-headline-md text-headline-md text-on-surface tracking-tight"
           >
@@ -103,5 +114,7 @@ export default function Navbar({ searchQuery = "", onSearchChange }) {
         </div>
       </div>
     </header>
+    <SlideSidebar open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+    </>
   );
 }

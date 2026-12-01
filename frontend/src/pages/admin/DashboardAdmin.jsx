@@ -52,7 +52,11 @@ export default function DashboardAdmin() {
 
   const refundCols = [
     { key: "id", label: "ID" },
-    { key: "ventaId", label: "Venta" },
+    {
+      key: "ventaId",
+      label: "Venta",
+      render: (r) => r.venta?.id ?? "-",
+    },
     {
       key: "monto",
       label: "Monto",

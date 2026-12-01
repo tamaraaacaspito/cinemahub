@@ -99,10 +99,10 @@ export default function PanelDulceria() {
                     </span>
                   </div>
                   <h2 className="font-headline-sm text-on-surface">
-                    {ord.clienteNombre || "Cliente"}
+                    {ord.cliente || "Cliente"}
                   </h2>
                   <ul className="mt-space-sm space-y-1 text-body-sm text-on-surface">
-                    {(ord.items || []).map((it, idx) => (
+                    {(ord.productos || []).map((it, idx) => (
                       <li key={idx}>
                         {it.cantidad}x {it.nombre}
                       </li>

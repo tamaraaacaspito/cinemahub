@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Card from "../../components/Card";
 import Button from "../../components/Button";
+import SlideSidebar from "../../components/SlideSidebar";
 import { useAuth } from "../../context/AuthContext";
 
 export default function Registro() {
@@ -13,6 +14,7 @@ export default function Registro() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -29,7 +31,16 @@ export default function Registro() {
   };
 
   return (
-    <div className="min-h-screen bg-surface text-on-surface flex items-center justify-center p-space-md">
+    <div className="min-h-screen bg-surface text-on-surface flex items-center justify-center p-space-md relative">
+      <button
+        type="button"
+        onClick={() => setDrawerOpen(true)}
+        className="fixed top-4 left-4 z-40 w-10 h-10 rounded-xl bg-surface-container-high border border-outline-variant/30 flex items-center justify-center text-on-surface shadow-lg"
+        aria-label="Abrir menú lateral"
+      >
+        <span className="material-symbols-outlined text-[22px]">menu</span>
+      </button>
+      <SlideSidebar open={drawerOpen} onClose={() => setDrawerOpen(false)} />
       <Card className="w-full max-w-md border border-outline-variant/25">
         <div className="text-center mb-space-lg">
           <Link
