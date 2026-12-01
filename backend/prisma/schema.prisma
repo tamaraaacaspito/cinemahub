@@ -37,10 +37,21 @@ enum TipoPromocion {
   MONTO
 }
 
+enum MetodoPago {
+  EFECTIVO
+  TARJETA
+  YAPE
+}
+
 enum EstadoVenta {
   PENDIENTE
   CONFIRMADA
   RECHAZADA
+}
+
+enum EstadoEntrega {
+  PENDIENTE
+  ENTREGADO
 }
 
 enum EstadoEntrada {
@@ -56,13 +67,15 @@ enum EstadoReembolso {
 }
 
 model Usuario {
-  id           Int           @id @default(autoincrement())
-  nombre       String
-  email        String        @unique
-  passwordHash String        @map("password_hash")
-  rol          RolUsuario    @default(CLIENTE)
-  estado       EstadoGeneral @default(ACTIVO)
-  ventas       Venta[]
+  id                 Int              @id @default(autoincrement())
+  nombre             String
+  email              String           @unique
+  passwordHash       String           @map("password_hash")
+  rol                RolUsuario       @default(CLIENTE)
+  estado             EstadoGeneral    @default(ACTIVO)
+  ventasRealizadas   Venta[]          @relation("VentasVendedor")
+  comprasCliente     Venta[]          @relation("ComprasCliente")
+  asientosReservados AsientoFuncion[]
 
   @@map("usuario")
 }
@@ -120,6 +133,7 @@ model Funcion {
   asientosFuncion AsientoFuncion[]
   entradas        Entrada[]
 
+  @@index([salaId, horaInicio])
   @@map("funcion")
 }
 
@@ -129,12 +143,15 @@ model AsientoFuncion {
   asientoId      Int                  @map("asiento_id")
   estado         EstadoAsientoFuncion @default(DISPONIBLE)
   reservadoHasta DateTime?            @map("reservado_hasta")
+  reservadoPorId Int?                 @map("reservado_por_id")
   ventaId        Int?                 @map("venta_id")
   funcion        Funcion              @relation(fields: [funcionId], references: [id])
   asiento        Asiento              @relation(fields: [asientoId], references: [id])
+  reservadoPor   Usuario?             @relation(fields: [reservadoPorId], references: [id])
   venta          Venta?               @relation(fields: [ventaId], references: [id])
 
   @@unique([funcionId, asientoId])
+  @@index([estado, reservadoHasta])
   @@map("asiento_funcion")
 }
 
@@ -166,16 +183,18 @@ model Promocion {
 model Venta {
   id              Int              @id @default(autoincrement())
   vendedorId      Int?             @map("vendedor_id")
+  clienteId       Int?             @map("cliente_id")
   clienteNombre   String?          @map("cliente_nombre")
   clienteDoc      String?          @map("cliente_doc")
   fecha           DateTime         @default(now())
   subtotal        Decimal          @db.Decimal(10, 2)
   descuento       Decimal          @default(0) @db.Decimal(10, 2)
   total           Decimal          @db.Decimal(10, 2)
-  metodoPago      String?          @map("metodo_pago")
+  metodoPago      MetodoPago?      @map("metodo_pago")
   estado          EstadoVenta      @default(PENDIENTE)
   promocionId     Int?             @map("promocion_id")
-  vendedor        Usuario?         @relation(fields: [vendedorId], references: [id])
+  vendedor        Usuario?         @relation("VentasVendedor", fields: [vendedorId], references: [id])
+  cliente         Usuario?         @relation("ComprasCliente", fields: [clienteId], references: [id])
   promocion       Promocion?       @relation(fields: [promocionId], references: [id])
   asientosFuncion AsientoFuncion[]
   productos       VentaProducto[]
@@ -187,12 +206,13 @@ model Venta {
 }
 
 model VentaProducto {
-  ventaId        Int      @map("venta_id")
-  productoId     Int      @map("producto_id")
+  ventaId        Int           @map("venta_id")
+  productoId     Int           @map("producto_id")
   cantidad       Int
-  precioUnitario Decimal  @map("precio_unitario") @db.Decimal(10, 2)
-  venta          Venta    @relation(fields: [ventaId], references: [id])
-  producto       Producto @relation(fields: [productoId], references: [id])
+  precioUnitario Decimal       @map("precio_unitario") @db.Decimal(10, 2)
+  estadoEntrega  EstadoEntrega @default(PENDIENTE) @map("estado_entrega")
+  venta          Venta         @relation(fields: [ventaId], references: [id])
+  producto       Producto      @relation(fields: [productoId], references: [id])
 
   @@id([ventaId, productoId])
   @@map("venta_producto")
