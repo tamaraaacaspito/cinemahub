@@ -1,16 +1,39 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import Card from "../../components/Card";
 import Button from "../../components/Button";
+import { useAuth } from "../../context/AuthContext";
+
+const ROLE_HOME = {
+  ADMIN: "/admin",
+  TAQUILLERO: "/taquilla",
+  DULCERO: "/dulceria",
+  CLIENTE: "/",
+};
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { login } = useAuth();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    navigate("/");
+    setError("");
+    setSubmitting(true);
+    try {
+      const usuario = await login(email, password);
+      const from = location.state?.from;
+      navigate(from || ROLE_HOME[usuario.rol] || "/", { replace: true });
+    } catch (err) {
+      setError(err.message || "Error al iniciar sesión");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -33,9 +56,15 @@ export default function Login() {
             Iniciar Sesión
           </h1>
           <p className="font-body-sm text-on-surface-variant mt-1">
-            Accede a tus entradas, puntos y promociones exclusivas.
+            Accede con tu cuenta de CinemaHub.
           </p>
         </div>
+
+        {error && (
+          <div className="mb-space-md px-space-md py-space-sm rounded-xl bg-error-container text-on-error-container font-body-sm">
+            {error}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-space-md">
           <div>
@@ -51,7 +80,7 @@ export default function Login() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="tu@correo.com"
+              placeholder="cliente@cinemahub.pe"
               className="w-full px-space-md py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-on-surface focus:outline-none focus:border-primary-container"
             />
           </div>
@@ -82,14 +111,22 @@ export default function Login() {
             />
           </div>
 
-          <Button type="submit" size="lg" className="w-full mt-space-xs">
-            Ingresar
+          <Button
+            type="submit"
+            size="lg"
+            disabled={submitting}
+            className="w-full mt-space-xs"
+          >
+            {submitting ? "Ingresando..." : "Ingresar"}
           </Button>
         </form>
 
         <p className="text-center font-body-sm text-on-surface-variant mt-space-lg">
           ¿No tienes cuenta?{" "}
-          <Link to="/registro" className="text-secondary font-semibold hover:underline">
+          <Link
+            to="/registro"
+            className="text-secondary font-semibold hover:underline"
+          >
             Crear cuenta
           </Link>
         </p>

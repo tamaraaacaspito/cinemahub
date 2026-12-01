@@ -1,102 +1,88 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import AdminSidebar from "../../components/AdminSidebar";
 import DataTable from "../../components/DataTable";
 import Button from "../../components/Button";
 import Modal from "../../components/Modal";
-import { PELICULAS } from "../../data/mock";
+import { apiFetch } from "../../api/client";
 
 export default function GestionPeliculas() {
-  const [movies, setMovies] = useState(PELICULAS);
+  const [movies, setMovies] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
+  const [error, setError] = useState("");
   const [newMovie, setNewMovie] = useState({
     titulo: "",
+    sinopsis: "",
     generos: "Acción",
     clasificacion: "+14",
     duracionMin: 120,
-    formato: "2D",
   });
 
-  const handleAdd = (e) => {
-    e.preventDefault();
-    const created = {
-      id: `MOV-00${movies.length + 1}`,
-      titulo: newMovie.titulo,
-      tituloOriginal: newMovie.titulo,
-      duracionMin: Number(newMovie.duracionMin),
-      generos: newMovie.generos.split(",").map((g) => g.trim()),
-      clasificacion: newMovie.clasificacion,
-      formato: newMovie.formato,
-      formatos: [newMovie.formato],
-      idiomas: ["Subtitulada", "Doblada"],
-      distribuidora: "Estreno Independiente",
-      estreno: "2026-12-10",
-      estado: "En Cartelera",
-      tarifaBase: 24.0,
-      rating: 4.5,
-      posterUrl: PELICULAS[0].posterUrl,
-    };
-    setMovies((prev) => [created, ...prev]);
-    setModalOpen(false);
-    setNewMovie({
-      titulo: "",
-      generos: "Acción",
-      clasificacion: "+14",
-      duracionMin: 120,
-      formato: "2D",
-    });
+  const cargar = () => {
+    apiFetch("/peliculas?estado=TODOS")
+      .then((res) => setMovies(res.peliculas || []))
+      .catch((err) => setError(err.message));
   };
 
-  const handleDelete = (id) => {
-    setMovies((prev) => prev.filter((m) => m.id !== id));
+  useEffect(() => {
+    cargar();
+  }, []);
+
+  const handleAdd = async (e) => {
+    e.preventDefault();
+    setError("");
+    try {
+      await apiFetch("/peliculas", {
+        method: "POST",
+        body: JSON.stringify({
+          titulo: newMovie.titulo,
+          sinopsis: newMovie.sinopsis || `Sinopsis de ${newMovie.titulo}`,
+          duracionMin: Number(newMovie.duracionMin),
+          clasificacion: newMovie.clasificacion,
+          generos: newMovie.generos.split(",").map((g) => g.trim()),
+        }),
+      });
+      setModalOpen(false);
+      setNewMovie({
+        titulo: "",
+        sinopsis: "",
+        generos: "Acción",
+        clasificacion: "+14",
+        duracionMin: 120,
+      });
+      cargar();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const toggleEstado = async (row) => {
+    try {
+      const nuevoEstado = row.estado === "ACTIVO" ? "INACTIVO" : "ACTIVO";
+      await apiFetch(`/peliculas/${row.id}/estado`, {
+        method: "PATCH",
+        body: JSON.stringify({ estado: nuevoEstado }),
+      });
+      cargar();
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   const columns = [
-    { key: "id", label: "Código ID" },
+    { key: "id", label: "ID" },
     {
       key: "titulo",
-      label: "Película / Título",
-      render: (row) => (
-        <div className="flex items-center gap-space-sm">
-          <img
-            src={row.posterUrl}
-            alt={row.titulo}
-            className="w-9 h-12 rounded object-cover"
-          />
-          <div>
-            <p className="font-label-lg text-on-surface">{row.titulo}</p>
-            <p className="font-body-sm text-on-surface-variant">
-              {row.duracionMin} min • {row.formato}
-            </p>
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: "generos",
-      label: "Género / Distribuidora",
+      label: "Película",
       render: (row) => (
         <div>
-          <p className="text-on-surface">{row.generos.join(", ")}</p>
+          <p className="font-label-lg text-on-surface">{row.titulo}</p>
           <p className="font-body-sm text-on-surface-variant">
-            {row.distribuidora}
+            {row.duracionMin} min • {(row.generos || []).join(", ")}
           </p>
         </div>
       ),
     },
-    {
-      key: "clasificacion",
-      label: "Clasificación / Tarifa",
-      render: (row) => (
-        <div>
-          <span className="px-2 py-0.5 rounded bg-surface-container-high font-label-sm">
-            {row.clasificacion}
-          </span>
-          <span className="ml-2 text-secondary font-label-sm">
-            S/ {row.tarifaBase.toFixed(2)}
-          </span>
-        </div>
-      ),
-    },
+    { key: "clasificacion", label: "Clasificación" },
     {
       key: "estado",
       label: "Estado",
@@ -112,12 +98,8 @@ export default function GestionPeliculas() {
       headerClassName: "text-right",
       cellClassName: "text-right",
       render: (row) => (
-        <Button
-          size="sm"
-          variant="danger"
-          onClick={() => handleDelete(row.id)}
-        >
-          Eliminar
+        <Button size="sm" variant="surface" onClick={() => toggleEstado(row)}>
+          {row.estado === "ACTIVO" ? "Desactivar" : "Activar"}
         </Button>
       ),
     },
@@ -143,6 +125,12 @@ export default function GestionPeliculas() {
           </Button>
         </div>
 
+        {error && (
+          <div className="px-space-md py-space-sm rounded-xl bg-error-container text-on-error-container">
+            {error}
+          </div>
+        )}
+
         <DataTable columns={columns} data={movies} />
       </main>
 
@@ -150,7 +138,6 @@ export default function GestionPeliculas() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title="Registrar Nueva Película"
-        subtitle="Completa los datos para agregarla a la cartelera."
       >
         <form onSubmit={handleAdd} className="flex flex-col gap-space-md">
           <div>
@@ -164,13 +151,12 @@ export default function GestionPeliculas() {
                 setNewMovie({ ...newMovie, titulo: e.target.value })
               }
               className="w-full px-space-md py-2 rounded-xl bg-surface-container-low border border-outline-variant/30 text-on-surface"
-              placeholder="Ej. Interestelar (Reestreno)"
             />
           </div>
           <div className="grid grid-cols-2 gap-space-md">
             <div>
               <label className="block font-label-sm text-on-surface-variant mb-1">
-                Géneros
+                Géneros (separados por coma)
               </label>
               <input
                 value={newMovie.generos}

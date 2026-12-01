@@ -1,84 +1,75 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import AdminSidebar from "../../components/AdminSidebar";
 import DataTable from "../../components/DataTable";
 import Button from "../../components/Button";
-import { REEMBOLSOS } from "../../data/mock";
+import { apiFetch } from "../../api/client";
 
 export default function GestionReembolso() {
-  const [reembolsos, setReembolsos] = useState(REEMBOLSOS);
+  const [reembolsos, setReembolsos] = useState([]);
+  const [error, setError] = useState("");
 
-  const updateEstado = (id, estado) => {
-    setReembolsos((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, estado } : r))
-    );
+  const cargar = () => {
+    apiFetch("/reembolsos")
+      .then((res) => setReembolsos(res.reembolsos || []))
+      .catch((err) => setError(err.message));
+  };
+
+  useEffect(() => {
+    cargar();
+  }, []);
+
+  const resolver = async (id, estado) => {
+    try {
+      await apiFetch(`/reembolsos/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ estado }),
+      });
+      cargar();
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   const columns = [
-    { key: "id", label: "Solicitud" },
-    {
-      key: "cliente",
-      label: "Cliente / Ticket",
-      render: (r) => (
-        <div>
-          <p className="font-label-lg text-on-surface">{r.cliente}</p>
-          <p className="font-body-sm text-on-surface-variant">
-            {r.ticketId} • {r.pelicula}
-          </p>
-        </div>
-      ),
-    },
-    { key: "motivo", label: "Motivo" },
+    { key: "id", label: "ID" },
+    { key: "ventaId", label: "Venta" },
     {
       key: "monto",
       label: "Monto",
       render: (r) => (
         <span className="font-label-lg text-secondary tabular-nums">
-          S/ {r.monto.toFixed(2)}
+          S/ {Number(r.monto).toFixed(2)}
         </span>
       ),
     },
-    {
-      key: "estado",
-      label: "Estado",
-      render: (r) => (
-        <span
-          className={`px-2.5 py-1 rounded-full font-label-sm text-[11px] ${
-            r.estado === "Aprobado"
-              ? "bg-secondary/20 text-secondary"
-              : r.estado === "Pendiente"
-              ? "bg-tertiary/20 text-tertiary"
-              : "bg-error-container text-on-error-container"
-          }`}
-        >
-          {r.estado}
-        </span>
-      ),
-    },
+    { key: "estado", label: "Estado" },
     {
       key: "acciones",
       label: "Acciones",
       headerClassName: "text-right",
       cellClassName: "text-right",
       render: (r) =>
-        r.estado === "Pendiente" ? (
+        r.estado === "SOLICITADO" ? (
           <div className="inline-flex gap-space-xs">
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => updateEstado(r.id, "Aprobado")}
+              onClick={() => resolver(r.id, "APROBADO")}
             >
               Aprobar
             </Button>
             <Button
               size="sm"
               variant="danger"
-              onClick={() => updateEstado(r.id, "Rechazado")}
+              onClick={() => resolver(r.id, "RECHAZADO")}
             >
               Rechazar
             </Button>
           </div>
         ) : (
-          <span className="font-body-sm text-on-surface-variant">Procesado</span>
+          <span className="font-body-sm text-on-surface-variant">
+            Procesado
+          </span>
         ),
     },
   ];
@@ -96,6 +87,12 @@ export default function GestionReembolso() {
             Gestión de Reembolsos
           </h1>
         </div>
+
+        {error && (
+          <div className="px-space-md py-space-sm rounded-xl bg-error-container text-on-error-container">
+            {error}
+          </div>
+        )}
 
         <DataTable columns={columns} data={reembolsos} />
       </main>

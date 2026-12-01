@@ -1,8 +1,10 @@
 import React from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 export default function Navbar({ searchQuery = "", onSearchChange }) {
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
 
   const navLinkClass = ({ isActive }) =>
     isActive
@@ -29,18 +31,26 @@ export default function Navbar({ searchQuery = "", onSearchChange }) {
             <NavLink to="/" end className={navLinkClass}>
               Cartelera
             </NavLink>
-            <NavLink to="/mis-entradas" className={navLinkClass}>
-              Mis Entradas
-            </NavLink>
-            <NavLink to="/taquilla" className={navLinkClass}>
-              Taquilla POS
-            </NavLink>
-            <NavLink to="/dulceria" className={navLinkClass}>
-              Dulcería
-            </NavLink>
-            <NavLink to="/admin" className={navLinkClass}>
-              Admin
-            </NavLink>
+            {user && (
+              <NavLink to="/mis-entradas" className={navLinkClass}>
+                Mis Entradas
+              </NavLink>
+            )}
+            {(user?.rol === "TAQUILLERO" || user?.rol === "ADMIN") && (
+              <NavLink to="/taquilla" className={navLinkClass}>
+                Taquilla POS
+              </NavLink>
+            )}
+            {(user?.rol === "DULCERO" || user?.rol === "ADMIN") && (
+              <NavLink to="/dulceria" className={navLinkClass}>
+                Dulcería
+              </NavLink>
+            )}
+            {user?.rol === "ADMIN" && (
+              <NavLink to="/admin" className={navLinkClass}>
+                Admin
+              </NavLink>
+            )}
           </nav>
         </div>
 
@@ -59,24 +69,37 @@ export default function Navbar({ searchQuery = "", onSearchChange }) {
           </div>
         )}
 
-        <div className="flex items-center gap-space-md">
-          <button
-            type="button"
-            onClick={() => navigate("/login")}
-            className="bg-primary-container text-on-primary-container font-label-lg text-label-lg px-space-md py-space-sm rounded-xl hover:opacity-90 transition-opacity"
-          >
-            Ingresar
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate("/mis-entradas")}
-            className="w-8 h-8 rounded-full bg-primary flex items-center justify-center hover:opacity-90 transition-opacity"
-            title="Mis Entradas"
-          >
-            <span className="material-symbols-outlined text-on-primary text-[18px]">
-              person
-            </span>
-          </button>
+        <div className="flex items-center gap-space-sm">
+          {user ? (
+            <>
+              <div className="hidden sm:flex flex-col text-right mr-1">
+                <span className="font-label-sm text-on-surface leading-tight">
+                  {user.nombre}
+                </span>
+                <span className="font-body-sm text-secondary text-[11px] leading-tight">
+                  {user.rol}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  logout();
+                  navigate("/login");
+                }}
+                className="px-space-md py-space-xs rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-sm transition-colors"
+              >
+                Salir
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => navigate("/login")}
+              className="bg-primary-container text-on-primary-container font-label-lg text-label-lg px-space-md py-space-sm rounded-xl hover:opacity-90 transition-opacity"
+            >
+              Ingresar
+            </button>
+          )}
         </div>
       </div>
     </header>

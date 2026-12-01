@@ -1,37 +1,66 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import AdminSidebar from "../../components/AdminSidebar";
 import Card from "../../components/Card";
 import DataTable from "../../components/DataTable";
-import { ADMIN_KPIS, PELICULAS, REEMBOLSOS } from "../../data/mock";
+import { apiFetch } from "../../api/client";
 
 export default function DashboardAdmin() {
+  const [peliculas, setPeliculas] = useState([]);
+  const [ventas, setVentas] = useState([]);
+  const [reembolsos, setReembolsos] = useState([]);
+
+  useEffect(() => {
+    Promise.all([
+      apiFetch("/peliculas"),
+      apiFetch("/ventas"),
+      apiFetch("/reembolsos"),
+    ])
+      .then(([pRes, vRes, rRes]) => {
+        setPeliculas(pRes.peliculas || []);
+        setVentas(vRes.ventas || []);
+        setReembolsos(rRes.reembolsos || []);
+      })
+      .catch(() => {});
+  }, []);
+
+  const confirmadas = ventas.filter((v) => v.estado === "CONFIRMADA");
+  const ingresosTotal = confirmadas.reduce((s, v) => s + Number(v.total), 0);
+
+  const kpis = [
+    {
+      label: "Ingresos Confirmados",
+      value: `S/ ${ingresosTotal.toFixed(2)}`,
+      icon: "payments",
+    },
+    {
+      label: "Ventas Confirmadas",
+      value: String(confirmadas.length),
+      icon: "confirmation_number",
+    },
+    {
+      label: "Películas Activas",
+      value: String(peliculas.length),
+      icon: "theaters",
+    },
+    {
+      label: "Reembolsos",
+      value: String(reembolsos.length),
+      icon: "currency_exchange",
+    },
+  ];
+
   const refundCols = [
     { key: "id", label: "ID" },
-    { key: "cliente", label: "Cliente" },
-    { key: "pelicula", label: "Película" },
+    { key: "ventaId", label: "Venta" },
     {
       key: "monto",
       label: "Monto",
-      render: (r) => <span className="tabular-nums">S/ {r.monto.toFixed(2)}</span>,
-    },
-    {
-      key: "estado",
-      label: "Estado",
       render: (r) => (
-        <span
-          className={`px-2 py-0.5 rounded-full font-label-sm text-[11px] ${
-            r.estado === "Aprobado"
-              ? "bg-secondary/20 text-secondary"
-              : r.estado === "Pendiente"
-              ? "bg-tertiary/20 text-tertiary"
-              : "bg-error-container text-on-error-container"
-          }`}
-        >
-          {r.estado}
-        </span>
+        <span className="tabular-nums">S/ {Number(r.monto).toFixed(2)}</span>
       ),
     },
+    { key: "estado", label: "Estado" },
   ];
 
   return (
@@ -58,9 +87,8 @@ export default function DashboardAdmin() {
           </Link>
         </div>
 
-        {/* KPIs */}
         <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter">
-          {ADMIN_KPIS.map((kpi) => (
+          {kpis.map((kpi) => (
             <Card
               key={kpi.label}
               className="border border-outline-variant/20 flex flex-col gap-space-sm"
@@ -73,52 +101,41 @@ export default function DashboardAdmin() {
                   {kpi.icon}
                 </span>
               </div>
-              <div className="flex items-baseline justify-between">
-                <span className="font-headline-lg text-on-surface tabular-nums">
-                  {kpi.value}
-                </span>
-                <span className="font-label-sm text-secondary">{kpi.delta}</span>
-              </div>
+              <span className="font-headline-lg text-on-surface tabular-nums">
+                {kpi.value}
+              </span>
             </Card>
           ))}
         </section>
 
-        {/* Cartelera activa resumen & reembolsos */}
         <section className="grid grid-cols-1 xl:grid-cols-12 gap-space-lg">
           <div className="xl:col-span-7 flex flex-col gap-space-md">
             <h2 className="font-headline-sm text-on-surface">
-              Solicitudes de Reembolso Recientes
+              Solicitudes de Reembolso
             </h2>
-            <DataTable columns={refundCols} data={REEMBOLSOS} />
+            <DataTable columns={refundCols} data={reembolsos} />
           </div>
 
           <div className="xl:col-span-5 flex flex-col gap-space-md">
             <h2 className="font-headline-sm text-on-surface">
-              Top Películas en Cartelera
+              Películas en Cartelera
             </h2>
             <Card className="border border-outline-variant/20 flex flex-col gap-space-sm">
-              {PELICULAS.slice(0, 4).map((m) => (
+              {peliculas.slice(0, 5).map((m) => (
                 <div
                   key={m.id}
                   className="flex items-center justify-between gap-space-md p-space-sm rounded-xl bg-surface-container-low"
                 >
-                  <div className="flex items-center gap-space-sm min-w-0">
-                    <img
-                      src={m.posterUrl}
-                      alt={m.titulo}
-                      className="w-10 h-14 object-cover rounded-md"
-                    />
-                    <div className="min-w-0">
-                      <p className="font-label-lg text-on-surface truncate">
-                        {m.titulo}
-                      </p>
-                      <p className="font-body-sm text-on-surface-variant">
-                        {m.formato} • {m.clasificacion}
-                      </p>
-                    </div>
+                  <div className="min-w-0">
+                    <p className="font-label-lg text-on-surface truncate">
+                      {m.titulo}
+                    </p>
+                    <p className="font-body-sm text-on-surface-variant">
+                      {(m.formatos || []).join(", ")} • {m.clasificacion}
+                    </p>
                   </div>
                   <span className="font-label-sm text-secondary shrink-0">
-                    ★ {m.rating}
+                    {m.duracionMin}m
                   </span>
                 </div>
               ))}

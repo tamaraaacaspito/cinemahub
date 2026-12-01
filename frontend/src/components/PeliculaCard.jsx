@@ -1,6 +1,9 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 
+const FALLBACK_POSTER =
+  "https://placehold.co/400x600/191b22/e2e2eb?text=CinemaHub";
+
 export default function PeliculaCard({ pelicula, onSelect }) {
   const navigate = useNavigate();
 
@@ -12,6 +15,9 @@ export default function PeliculaCard({ pelicula, onSelect }) {
     }
   };
 
+  const formatoBadge =
+    pelicula.formato || (pelicula.formatos && pelicula.formatos[0]) || "2D";
+
   return (
     <article className="group bg-surface-container rounded-xl overflow-hidden shadow-xl flex flex-col transition-all duration-300 hover:-translate-y-1 hover:bg-surface-container-high">
       <div
@@ -20,18 +26,16 @@ export default function PeliculaCard({ pelicula, onSelect }) {
       >
         <img
           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-          src={pelicula.posterUrl}
+          src={pelicula.posterUrl || FALLBACK_POSTER}
           alt={pelicula.titulo}
           loading="lazy"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-surface-container via-transparent to-transparent opacity-90" />
-        {pelicula.formato && (
-          <div className="absolute top-space-md left-space-md flex items-center gap-space-xs">
-            <span className="bg-surface-container-lowest/85 backdrop-blur-md text-secondary font-label-sm text-label-sm px-space-sm py-space-xs rounded-lg shadow-sm">
-              {pelicula.formato}
-            </span>
-          </div>
-        )}
+        <div className="absolute top-space-md left-space-md flex items-center gap-space-xs">
+          <span className="bg-surface-container-lowest/85 backdrop-blur-md text-secondary font-label-sm text-label-sm px-space-sm py-space-xs rounded-lg shadow-sm">
+            {formatoBadge}
+          </span>
+        </div>
         <div className="absolute top-space-md right-space-md">
           <span
             className={`bg-surface-container-lowest/85 backdrop-blur-md font-label-sm text-label-sm px-space-sm py-space-xs rounded-lg shadow-sm ${
@@ -58,7 +62,9 @@ export default function PeliculaCard({ pelicula, onSelect }) {
               {pelicula.duracionMin} min
             </span>
             <span>•</span>
-            <span className="truncate">{pelicula.generos.join(", ")}</span>
+            <span className="truncate">
+              {(pelicula.generos || []).join(", ")}
+            </span>
           </div>
         </div>
 

@@ -1,0 +1,426 @@
+openapi: 3.0.3
+info:
+  title: CinemaHub API
+  version: 1.0.0
+  description: Contrato oficial de la API REST de CinemaHub (Auth, Catálogo, Reservas, Ventas, Dulcería, Reembolsos y Usuarios).
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Servidor local de desarrollo
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            mensaje:
+              type: string
+            detalles:
+              type: array
+              items:
+                type: object
+    Usuario:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        email:
+          type: string
+        rol:
+          type: string
+          enum: [CLIENTE, TAQUILLERO, DULCERO, ADMIN]
+        estado:
+          type: string
+          enum: [ACTIVO, INACTIVO]
+    Pelicula:
+      type: object
+      properties:
+        id:
+          type: integer
+        titulo:
+          type: string
+        sinopsis:
+          type: string
+        duracionMin:
+          type: integer
+        clasificacion:
+          type: string
+        generos:
+          type: array
+          items:
+            type: string
+        posterUrl:
+          type: string
+          nullable: true
+        estado:
+          type: string
+          enum: [ACTIVO, INACTIVO]
+        formatos:
+          type: array
+          items:
+            type: string
+        tieneFunciones:
+          type: boolean
+    Funcion:
+      type: object
+      properties:
+        id:
+          type: integer
+        peliculaId:
+          type: integer
+        salaId:
+          type: integer
+        fecha:
+          type: string
+          format: date-time
+        horaInicio:
+          type: string
+          format: date-time
+        horaFin:
+          type: string
+          format: date-time
+        precio:
+          type: number
+        estado:
+          type: string
+          enum: [PROGRAMADA, CANCELADA, REPROGRAMADA, FINALIZADA]
+        asientosDisponibles:
+          type: integer
+
+paths:
+  /auth/register:
+    post:
+      summary: Registrar un usuario cliente
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, email, password]
+              properties:
+                nombre: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+      responses:
+        "201": { description: Usuario registrado y token emitido }
+        "400": { description: Datos inválidos }
+        "409": { description: El correo ya existe }
+
+  /auth/login:
+    post:
+      summary: Iniciar sesión
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        "200": { description: Token JWT y perfil de usuario }
+        "401": { description: Credenciales inválidas }
+
+  /auth/me:
+    get:
+      summary: Perfil del usuario autenticado
+      tags: [Auth]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Perfil del usuario }
+        "401": { description: No autenticado }
+
+  /peliculas:
+    get:
+      summary: Listar películas (público; ADMIN puede filtrar por estado)
+      tags: [Catálogo]
+      parameters:
+        - in: query
+          name: genero
+          schema: { type: string }
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: enCartelera
+          schema: { type: boolean }
+      responses:
+        "200": { description: Lista de películas }
+    post:
+      summary: Crear película (ADMIN)
+      tags: [Catálogo]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Película creada }
+
+  /peliculas/{id}:
+    get:
+      summary: Detalle de película
+      tags: [Catálogo]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Película encontrada }
+        "404": { description: No encontrada }
+    put:
+      summary: Actualizar película (ADMIN)
+      tags: [Catálogo]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Película actualizada }
+
+  /peliculas/{id}/estado:
+    patch:
+      summary: Activar o desactivar película (ADMIN)
+      tags: [Catálogo]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Estado actualizado }
+
+  /salas:
+    get:
+      summary: Listar salas (ADMIN)
+      tags: [Salas]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Lista de salas }
+    post:
+      summary: Crear sala con sus asientos (ADMIN)
+      tags: [Salas]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Sala creada }
+
+  /funciones:
+    get:
+      summary: Listar funciones programadas
+      tags: [Funciones]
+      parameters:
+        - in: query
+          name: fecha
+          schema: { type: string, example: "2026-12-20" }
+        - in: query
+          name: peliculaId
+          schema: { type: integer }
+      responses:
+        "200": { description: Lista de funciones }
+    post:
+      summary: Programar función validando cruces de horario + 30m limpieza (ADMIN)
+      tags: [Funciones]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Función creada }
+        "409": { description: Conflicto de horario en la sala }
+
+  /funciones/{id}:
+    get:
+      summary: Detalle de función
+      tags: [Funciones]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Detalle de función }
+
+  /funciones/{id}/asientos:
+    get:
+      summary: Mapa de asientos con estado DISPONIBLE / RESERVADO / VENDIDO
+      tags: [Reservas]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Mapa de butacas }
+
+  /funciones/{id}/reservas:
+    post:
+      summary: Reservar temporalmente asientos (CLIENTE, TAQUILLERO, ADMIN)
+      tags: [Reservas]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Reserva registrada con expiración }
+        "409": { description: Asientos no disponibles }
+    delete:
+      summary: Liberar reserva propia en la función
+      tags: [Reservas]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Reserva liberada }
+
+  /funciones/{id}/reservas/mia:
+    get:
+      summary: Consultar reserva vigente propia y segundosRestantes
+      tags: [Reservas]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Reserva vigente }
+
+  /productos:
+    get:
+      summary: Listar productos de dulcería
+      tags: [Dulcería]
+      responses:
+        "200": { description: Lista de productos }
+
+  /productos/{id}/stock:
+    patch:
+      summary: Actualizar stock de producto (ADMIN, DULCERO)
+      tags: [Dulcería]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Stock actualizado }
+
+  /dulceria/pedidos:
+    get:
+      summary: Listar pedidos de dulcería pendientes/entregados (DULCERO, ADMIN)
+      tags: [Dulcería]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Lista de pedidos }
+
+  /dulceria/pedidos/{ventaId}/entregar:
+    patch:
+      summary: Marcar pedido de dulcería como entregado (DULCERO, ADMIN)
+      tags: [Dulcería]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: ventaId
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Pedido marcado como entregado }
+
+  /promociones:
+    get:
+      summary: Listar promociones vigentes (requiere sesión)
+      tags: [Promociones]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Lista de promociones }
+
+  /ventas:
+    get:
+      summary: Listar ventas (CLIENTE: propias, TAQUILLERO: vendidas, ADMIN: todas)
+      tags: [Ventas]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Lista de ventas }
+    post:
+      summary: Crear venta PENDIENTE desde la reserva vigente
+      tags: [Ventas]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Venta pendiente creada }
+
+  /ventas/{id}/pago:
+    post:
+      summary: Procesar pago simulado (APROBADO o RECHAZADO)
+      tags: [Ventas]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Pago procesado }
+        "409": { description: Conflicto de stock, reserva vencida o pago duplicado }
+
+  /ventas/{id}/entradas:
+    get:
+      summary: Obtener entradas emitidas de una venta confirmada
+      tags: [Ventas]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Entradas con código QR }
+
+  /ventas/{id}/comprobante:
+    get:
+      summary: Obtener comprobante emitido de una venta confirmada
+      tags: [Ventas]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Comprobante }
+
+  /reembolsos:
+    get:
+      summary: Listar reembolsos (ADMIN o CLIENTE)
+      tags: [Reembolsos]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Lista de reembolsos }
+
+  /reembolsos/{id}:
+    patch:
+      summary: Aprobar o rechazar reembolso (ADMIN)
+      tags: [Reembolsos]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Reembolso resuelto }

@@ -2,16 +2,30 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Card from "../../components/Card";
 import Button from "../../components/Button";
+import { useAuth } from "../../context/AuthContext";
 
 export default function Registro() {
   const navigate = useNavigate();
+  const { register } = useAuth();
+
   const [nombre, setNombre] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    navigate("/login");
+    setError("");
+    setSubmitting(true);
+    try {
+      await register(nombre, email, password);
+      navigate("/", { replace: true });
+    } catch (err) {
+      setError(err.message || "Error al registrar la cuenta");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -36,6 +50,12 @@ export default function Registro() {
             Únete al club CinemaHub y acumula puntos en cada compra.
           </p>
         </div>
+
+        {error && (
+          <div className="mb-space-md px-space-md py-space-sm rounded-xl bg-error-container text-on-error-container font-body-sm">
+            {error}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-space-md">
           <div>
@@ -85,6 +105,7 @@ export default function Registro() {
               id="password"
               type="password"
               required
+              minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Mínimo 8 caracteres"
@@ -92,14 +113,22 @@ export default function Registro() {
             />
           </div>
 
-          <Button type="submit" size="lg" className="w-full mt-space-xs">
-            Registrarme
+          <Button
+            type="submit"
+            size="lg"
+            disabled={submitting}
+            className="w-full mt-space-xs"
+          >
+            {submitting ? "Registrando..." : "Registrarme"}
           </Button>
         </form>
 
         <p className="text-center font-body-sm text-on-surface-variant mt-space-lg">
           ¿Ya tienes una cuenta?{" "}
-          <Link to="/login" className="text-secondary font-semibold hover:underline">
+          <Link
+            to="/login"
+            className="text-secondary font-semibold hover:underline"
+          >
             Iniciar sesión
           </Link>
         </p>

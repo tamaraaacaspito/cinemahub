@@ -1,67 +1,95 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import AdminSidebar from "../../components/AdminSidebar";
 import DataTable from "../../components/DataTable";
 import Button from "../../components/Button";
 import Modal from "../../components/Modal";
-import { FUNCIONES, PELICULAS, SALAS } from "../../data/mock";
+import { apiFetch } from "../../api/client";
 
 export default function FuncionesAdmin() {
-  const [funciones, setFunciones] = useState(FUNCIONES);
+  const [funciones, setFunciones] = useState([]);
+  const [peliculas, setPeliculas] = useState([]);
+  const [salas, setSalas] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
+  const [error, setError] = useState("");
   const [form, setForm] = useState({
-    peliculaId: PELICULAS[0].id,
-    salaId: SALAS[0].id,
-    fecha: "Hoy",
-    hora: "20:00",
-    idioma: "Subtitulada",
+    peliculaId: "",
+    salaId: "",
+    horaInicio: "2026-12-22T18:00:00-05:00",
+    precio: 28,
   });
 
-  const handleCreate = (e) => {
+  const cargar = () => {
+    Promise.all([
+      apiFetch("/funciones"),
+      apiFetch("/peliculas"),
+      apiFetch("/salas"),
+    ])
+      .then(([fRes, pRes, sRes]) => {
+        setFunciones(fRes.funciones || []);
+        const pList = pRes.peliculas || [];
+        const sList = sRes.salas || [];
+        setPeliculas(pList);
+        setSalas(sList);
+        if (pList[0] && sList[0]) {
+          setForm((prev) => ({
+            ...prev,
+            peliculaId: prev.peliculaId || pList[0].id,
+            salaId: prev.salaId || sList[0].id,
+          }));
+        }
+      })
+      .catch((err) => setError(err.message));
+  };
+
+  useEffect(() => {
+    cargar();
+  }, []);
+
+  const handleCreate = async (e) => {
     e.preventDefault();
-    const sala = SALAS.find((s) => s.id === form.salaId) || SALAS[0];
-    const nueva = {
-      id: `FUN-${100 + funciones.length + 1}`,
-      peliculaId: form.peliculaId,
-      salaId: sala.id,
-      salaNombre: sala.nombre,
-      fecha: form.fecha,
-      hora: form.hora,
-      formato: sala.tipo,
-      idioma: form.idioma,
-      precioGeneral: 28.0,
-      precioVip: 42.0,
-      ocupados: [],
-    };
-    setFunciones((prev) => [nueva, ...prev]);
-    setModalOpen(false);
+    setError("");
+    try {
+      await apiFetch("/funciones", {
+        method: "POST",
+        body: JSON.stringify({
+          peliculaId: Number(form.peliculaId),
+          salaId: Number(form.salaId),
+          horaInicio: form.horaInicio,
+          precio: Number(form.precio),
+        }),
+      });
+      setModalOpen(false);
+      cargar();
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   const columns = [
-    { key: "id", label: "ID Función" },
+    { key: "id", label: "ID" },
     {
-      key: "peliculaId",
+      key: "pelicula",
       label: "Película",
-      render: (row) => {
-        const mov = PELICULAS.find((p) => p.id === row.peliculaId);
-        return <span className="font-label-lg">{mov?.titulo || row.peliculaId}</span>;
-      },
-    },
-    { key: "salaNombre", label: "Sala" },
-    {
-      key: "hora",
-      label: "Fecha y Hora",
-      render: (row) => `${row.fecha} • ${row.hora}`,
+      render: (row) => (
+        <span className="font-label-lg">{row.pelicula?.titulo}</span>
+      ),
     },
     {
-      key: "formato",
-      label: "Formato / Idioma",
-      render: (row) => `${row.formato} (${row.idioma})`,
+      key: "sala",
+      label: "Sala",
+      render: (row) => row.sala?.nombre || `Sala ${row.salaId}`,
     },
     {
-      key: "ocupados",
-      label: "Ocupados",
-      render: (row) => `${row.ocupados.length} butacas`,
+      key: "horaInicio",
+      label: "Inicio",
+      render: (row) => new Date(row.horaInicio).toLocaleString("es-PE"),
     },
+    {
+      key: "precio",
+      label: "Precio",
+      render: (row) => `S/ ${Number(row.precio).toFixed(2)}`,
+    },
+    { key: "estado", label: "Estado" },
   ];
 
   return (
@@ -84,6 +112,12 @@ export default function FuncionesAdmin() {
           </Button>
         </div>
 
+        {error && (
+          <div className="px-space-md py-space-sm rounded-xl bg-error-container text-on-error-container">
+            {error}
+          </div>
+        )}
+
         <DataTable columns={columns} data={funciones} />
       </main>
 
@@ -102,9 +136,26 @@ export default function FuncionesAdmin() {
               onChange={(e) => setForm({ ...form, peliculaId: e.target.value })}
               className="w-full px-space-md py-2 rounded-xl bg-surface-container-low border border-outline-variant/30 text-on-surface"
             >
-              {PELICULAS.map((p) => (
+              {peliculas.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.titulo}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block font-label-sm text-on-surface-variant mb-1">
+              Sala
+            </label>
+            <select
+              value={form.salaId}
+              onChange={(e) => setForm({ ...form, salaId: e.target.value })}
+              className="w-full px-space-md py-2 rounded-xl bg-surface-container-low border border-outline-variant/30 text-on-surface"
+            >
+              {salas.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nombre}
                 </option>
               ))}
             </select>
@@ -113,28 +164,24 @@ export default function FuncionesAdmin() {
           <div className="grid grid-cols-2 gap-space-md">
             <div>
               <label className="block font-label-sm text-on-surface-variant mb-1">
-                Sala
+                Hora Inicio (ISO)
               </label>
-              <select
-                value={form.salaId}
-                onChange={(e) => setForm({ ...form, salaId: e.target.value })}
+              <input
+                value={form.horaInicio}
+                onChange={(e) =>
+                  setForm({ ...form, horaInicio: e.target.value })
+                }
                 className="w-full px-space-md py-2 rounded-xl bg-surface-container-low border border-outline-variant/30 text-on-surface"
-              >
-                {SALAS.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.nombre}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
             <div>
               <label className="block font-label-sm text-on-surface-variant mb-1">
-                Hora
+                Precio (S/)
               </label>
               <input
-                type="time"
-                value={form.hora}
-                onChange={(e) => setForm({ ...form, hora: e.target.value })}
+                type="number"
+                value={form.precio}
+                onChange={(e) => setForm({ ...form, precio: e.target.value })}
                 className="w-full px-space-md py-2 rounded-xl bg-surface-container-low border border-outline-variant/30 text-on-surface"
               />
             </div>

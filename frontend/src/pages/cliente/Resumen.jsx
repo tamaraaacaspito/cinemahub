@@ -1,38 +1,93 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import Card from "../../components/Card";
 import Button from "../../components/Button";
-import { FUNCIONES, PELICULAS, PRODUCTOS_DULCERIA } from "../../data/mock";
+import { apiFetch } from "../../api/client";
 
 export default function Resumen() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const state = location.state || {
-    funcion: FUNCIONES[0],
-    pelicula: PELICULAS[0],
-    selectedSeats: ["F4", "F5"],
-    subtotalEntradas: FUNCIONES[0].precioGeneral * 2,
-  };
-
+  const state = location.state;
+  const [productos, setProductos] = useState([]);
   const [dulceriaQty, setDulceriaQty] = useState({});
-  const [metodoPago, setMetodoPago] = useState("Tarjeta");
+  const [metodoPago, setMetodoPago] = useState("TARJETA");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    apiFetch("/productos")
+      .then((res) => setProductos(res.productos || []))
+      .catch(() => {});
+  }, []);
+
+  if (!state?.funcion) {
+    return (
+      <div className="min-h-screen bg-surface text-on-surface">
+        <Navbar />
+        <main className="pt-24 max-w-xl mx-auto px-space-md text-center">
+          <Card>
+            <h1 className="font-headline-md text-on-surface">
+              Sin selección activa
+            </h1>
+            <p className="font-body-md text-on-surface-variant mt-2 mb-space-md">
+              Selecciona una función y tus butacas desde la cartelera.
+            </p>
+            <Button onClick={() => navigate("/")}>Ir a Cartelera</Button>
+          </Card>
+        </main>
+      </div>
+    );
+  }
 
   const updateQty = (id, delta) => {
-    setDulceriaQty((prev) => {
-      const next = Math.max(0, (prev[id] || 0) + delta);
-      return { ...prev, [id]: next };
-    });
+    setDulceriaQty((prev) => ({
+      ...prev,
+      [id]: Math.max(0, (prev[id] || 0) + delta),
+    }));
   };
 
-  const subtotalDulceria = PRODUCTOS_DULCERIA.slice(0, 4).reduce(
-    (sum, prod) => sum + prod.precio * (dulceriaQty[prod.id] || 0),
+  const subtotalDulceria = productos.reduce(
+    (sum, prod) => sum + Number(prod.precio) * (dulceriaQty[prod.id] || 0),
     0
   );
+  const total = Number(state.subtotalEntradas || 0) + subtotalDulceria;
 
-  const cargoServicio = 3.5;
-  const total = state.subtotalEntradas + subtotalDulceria + cargoServicio;
+  const handlePay = async () => {
+    setError("");
+    setSubmitting(true);
+    try {
+      const itemsProductos = Object.entries(dulceriaQty)
+        .filter(([, qty]) => qty > 0)
+        .map(([productoId, cantidad]) => ({
+          productoId: Number(productoId),
+          cantidad,
+        }));
+
+      const ventaRes = await apiFetch("/ventas", {
+        method: "POST",
+        body: JSON.stringify({
+          funcionId: state.funcion.id,
+          productos: itemsProductos,
+        }),
+      });
+
+      await apiFetch(`/ventas/${ventaRes.venta.id}/pago`, {
+        method: "POST",
+        body: JSON.stringify({
+          metodo: metodoPago,
+          resultado: "APROBADO",
+        }),
+      });
+
+      navigate("/mis-entradas", { replace: true });
+    } catch (err) {
+      setError(err.message || "Error al procesar la compra");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-surface text-on-surface">
@@ -48,15 +103,20 @@ export default function Resumen() {
           </h1>
         </div>
 
+        {error && (
+          <div className="mb-space-md px-space-md py-space-sm rounded-xl bg-error-container text-on-error-container">
+            {error}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-xl">
           <div className="lg:col-span-7 flex flex-col gap-space-lg">
-            {/* Dulcería rápida */}
             <Card className="border border-outline-variant/20">
               <h2 className="font-headline-sm text-headline-sm text-on-surface mb-space-md">
-                Agrega Dulcería a tu Función
+                Agrega Dulcería
               </h2>
               <div className="flex flex-col gap-space-sm">
-                {PRODUCTOS_DULCERIA.slice(0, 4).map((prod) => (
+                {productos.slice(0, 6).map((prod) => (
                   <div
                     key={prod.id}
                     className="flex items-center justify-between gap-space-md p-space-md rounded-xl bg-surface-container-low"
@@ -65,11 +125,8 @@ export default function Resumen() {
                       <p className="font-label-lg text-on-surface">
                         {prod.nombre}
                       </p>
-                      <p className="font-body-sm text-on-surface-variant">
-                        {prod.descripcion}
-                      </p>
                       <span className="font-label-sm text-secondary">
-                        S/ {prod.precio.toFixed(2)}
+                        S/ {Number(prod.precio).toFixed(2)} • Stock: {prod.stock}
                       </span>
                     </div>
                     <div className="flex items-center gap-space-sm">
@@ -96,50 +153,44 @@ export default function Resumen() {
               </div>
             </Card>
 
-            {/* Método de Pago */}
             <Card className="border border-outline-variant/20">
               <h2 className="font-headline-sm text-headline-sm text-on-surface mb-space-md">
                 Método de Pago
               </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-space-sm">
-                {["Tarjeta", "Yape / Plin", "Puntos CinemaHub"].map((m) => (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-sm">
+                {[
+                  { id: "TARJETA", label: "Tarjeta" },
+                  { id: "YAPE", label: "Yape" },
+                ].map((m) => (
                   <button
-                    key={m}
+                    key={m.id}
                     type="button"
-                    onClick={() => setMetodoPago(m)}
+                    onClick={() => setMetodoPago(m.id)}
                     className={`p-space-md rounded-xl border text-left transition-all ${
-                      metodoPago === m
+                      metodoPago === m.id
                         ? "bg-primary-container/15 border-primary-container text-on-surface"
                         : "bg-surface-container-low border-outline-variant/20 text-on-surface-variant hover:text-on-surface"
                     }`}
                   >
-                    <p className="font-label-lg">{m}</p>
+                    <p className="font-label-lg">{m.label}</p>
                   </button>
                 ))}
               </div>
             </Card>
           </div>
 
-          {/* Totales */}
           <div className="lg:col-span-5">
             <Card className="sticky top-24 border border-outline-variant/20 flex flex-col gap-space-md">
-              <div className="flex items-center gap-space-md pb-space-md border-b border-outline-variant/15">
-                <img
-                  src={state.pelicula.posterUrl}
-                  alt={state.pelicula.titulo}
-                  className="w-16 h-24 rounded-lg object-cover"
-                />
-                <div>
-                  <h3 className="font-headline-sm text-on-surface">
-                    {state.pelicula.titulo}
-                  </h3>
-                  <p className="font-body-sm text-on-surface-variant">
-                    {state.funcion.salaNombre} • {state.funcion.hora}
-                  </p>
-                  <p className="font-label-sm text-secondary mt-1">
-                    Asientos: {state.selectedSeats.join(", ")}
-                  </p>
-                </div>
+              <div>
+                <h3 className="font-headline-sm text-on-surface">
+                  {state.funcion.pelicula?.titulo}
+                </h3>
+                <p className="font-body-sm text-on-surface-variant">
+                  {state.funcion.sala?.nombre}
+                </p>
+                <p className="font-label-sm text-secondary mt-1">
+                  Asientos: {state.selectedSeats.join(", ")}
+                </p>
               </div>
 
               <div className="flex flex-col gap-space-xs text-body-md">
@@ -148,21 +199,13 @@ export default function Resumen() {
                     Entradas ({state.selectedSeats.length})
                   </span>
                   <span className="tabular-nums">
-                    S/ {state.subtotalEntradas.toFixed(2)}
+                    S/ {Number(state.subtotalEntradas).toFixed(2)}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-on-surface-variant">Dulcería</span>
                   <span className="tabular-nums">
                     S/ {subtotalDulceria.toFixed(2)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-on-surface-variant">
-                    Cargo por servicio
-                  </span>
-                  <span className="tabular-nums">
-                    S/ {cargoServicio.toFixed(2)}
                   </span>
                 </div>
               </div>
@@ -177,9 +220,14 @@ export default function Resumen() {
               <Button
                 size="lg"
                 className="w-full"
-                onClick={() => navigate("/mis-entradas")}
+                disabled={submitting}
+                onClick={handlePay}
               >
-                <span>Confirmar y Pagar ({metodoPago})</span>
+                <span>
+                  {submitting
+                    ? "Procesando pago..."
+                    : `Confirmar y Pagar (${metodoPago})`}
+                </span>
                 <span className="material-symbols-outlined text-[18px]">
                   check_circle
                 </span>

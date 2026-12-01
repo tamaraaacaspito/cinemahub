@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Navbar from "../../components/Navbar";
 import PeliculaCard from "../../components/PeliculaCard";
-import { PELICULAS } from "../../data/mock";
+import { apiFetch } from "../../api/client";
 
 const GENEROS = [
   "Todos",
@@ -16,34 +16,52 @@ const GENEROS = [
 const FORMATOS = ["Todos", "IMAX", "XD", "2D"];
 
 export default function Cartelera() {
+  const [peliculas, setPeliculas] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedGenero, setSelectedGenero] = useState("Todos");
   const [selectedFormato, setSelectedFormato] = useState("Todos");
-  const [tab, setTab] = useState("En Cartelera");
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    apiFetch("/peliculas")
+      .then((res) => {
+        if (!cancelled) setPeliculas(res.peliculas || []);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message || "Error al cargar cartelera");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const filteredMovies = useMemo(() => {
-    return PELICULAS.filter((movie) => {
-      const matchesTab =
-        tab === "Todas" ? true : movie.estado === tab;
+    return peliculas.filter((movie) => {
       const matchesSearch = movie.titulo
         .toLowerCase()
         .includes(searchQuery.toLowerCase());
       const matchesGenero =
-        selectedGenero === "Todos" || movie.generos.includes(selectedGenero);
+        selectedGenero === "Todos" ||
+        (movie.generos || []).includes(selectedGenero);
       const matchesFormato =
         selectedFormato === "Todos" ||
-        movie.formatos.includes(selectedFormato);
+        (movie.formatos || []).includes(selectedFormato);
 
-      return matchesTab && matchesSearch && matchesGenero && matchesFormato;
+      return matchesSearch && matchesGenero && matchesFormato;
     });
-  }, [searchQuery, selectedGenero, selectedFormato, tab]);
+  }, [peliculas, searchQuery, selectedGenero, selectedFormato]);
 
   return (
     <div className="min-h-screen bg-surface text-on-surface">
       <Navbar searchQuery={searchQuery} onSearchChange={setSearchQuery} />
 
       <main className="w-full pt-16">
-        {/* Editorial Top Filter & Context Bar */}
         <section className="w-full px-space-md lg:px-margin py-space-xl bg-surface-container-low relative overflow-hidden">
           <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-primary-container/10 blur-3xl pointer-events-none" />
           <div className="max-w-7xl mx-auto flex flex-col gap-space-lg relative z-10">
@@ -56,26 +74,8 @@ export default function Cartelera() {
                   Cartelera de Cine
                 </h1>
               </div>
-
-              <div className="flex items-center gap-space-xs p-1 rounded-xl bg-surface-container">
-                {["En Cartelera", "Próximo Estreno"].map((estado) => (
-                  <button
-                    key={estado}
-                    type="button"
-                    onClick={() => setTab(estado)}
-                    className={`px-space-md py-space-xs rounded-lg font-label-lg text-label-lg transition-all ${
-                      tab === estado
-                        ? "bg-primary-container text-on-primary-container shadow-sm"
-                        : "text-on-surface-variant hover:text-on-surface"
-                    }`}
-                  >
-                    {estado}
-                  </button>
-                ))}
-              </div>
             </div>
 
-            {/* Genre & Format Filters */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
               <div className="flex flex-wrap items-center gap-space-xs">
                 {GENEROS.map((genero) => (
@@ -117,9 +117,16 @@ export default function Cartelera() {
           </div>
         </section>
 
-        {/* Movie Grid */}
         <section className="max-w-7xl mx-auto px-space-md lg:px-margin py-space-xl">
-          {filteredMovies.length === 0 ? (
+          {error ? (
+            <div className="bg-error-container text-on-error-container rounded-xl p-space-lg">
+              {error}
+            </div>
+          ) : loading ? (
+            <div className="text-center py-space-xl text-on-surface-variant">
+              Cargando cartelera...
+            </div>
+          ) : filteredMovies.length === 0 ? (
             <div className="bg-surface-container rounded-xl p-space-xl text-center">
               <span className="material-symbols-outlined text-[48px] text-on-surface-variant mb-space-sm">
                 movie_off
