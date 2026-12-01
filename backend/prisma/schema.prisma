@@ -43,6 +43,17 @@ enum EstadoVenta {
   RECHAZADA
 }
 
+enum MetodoPago {
+  EFECTIVO
+  TARJETA
+  YAPE
+}
+
+enum EstadoEntrega {
+  PENDIENTE
+  ENTREGADO
+}
+
 enum EstadoEntrada {
   VALIDA
   ANULADA
@@ -56,13 +67,15 @@ enum EstadoReembolso {
 }
 
 model Usuario {
-  id           Int           @id @default(autoincrement())
-  nombre       String
-  email        String        @unique
-  passwordHash String        @map("password_hash")
-  rol          RolUsuario    @default(CLIENTE)
-  estado       EstadoGeneral @default(ACTIVO)
-  ventas       Venta[]
+  id                Int              @id @default(autoincrement())
+  nombre            String
+  email             String           @unique
+  passwordHash      String           @map("password_hash")
+  rol               RolUsuario       @default(CLIENTE)
+  estado            EstadoGeneral    @default(ACTIVO)
+  ventasComoVendedor Venta[]         @relation("VentaVendedor")
+  ventasComoCliente  Venta[]         @relation("VentaCliente")
+  reservas          AsientoFuncion[] @relation("ReservaUsuario")
 
   @@map("usuario")
 }
@@ -72,8 +85,8 @@ model Pelicula {
   titulo        String
   sinopsis      String
   duracionMin   Int           @map("duracion_min")
-  clasificacion String
-  genero        String
+  clasificacion String        // APT, +14, +18
+  generos       String[]      // varios géneros por película
   posterUrl     String?       @map("poster_url")
   estado        EstadoGeneral @default(ACTIVO)
   funciones     Funcion[]
@@ -84,6 +97,7 @@ model Pelicula {
 model Sala {
   id        Int           @id @default(autoincrement())
   nombre    String
+  formato   String        @default("2D") // 2D, IMAX...
   filas     Int
   columnas  Int
   estado    EstadoGeneral @default(ACTIVO)
@@ -112,7 +126,7 @@ model Funcion {
   salaId          Int              @map("sala_id")
   fecha           DateTime         @db.Date
   horaInicio      DateTime         @map("hora_inicio")
-  horaFin         DateTime         @map("hora_fin")
+  horaFin         DateTime         @map("hora_fin") // inicio + duración + 30 min (RN-17)
   precio          Decimal          @db.Decimal(10, 2)
   estado          EstadoFuncion    @default(PROGRAMADA)
   pelicula        Pelicula         @relation(fields: [peliculaId], references: [id])
@@ -120,6 +134,8 @@ model Funcion {
   asientosFuncion AsientoFuncion[]
   entradas        Entrada[]
 
+  @@index([salaId, horaInicio]) // validar cruces de horario (RN-17)
+  @@index([fecha, peliculaId])  // GET /funciones?fecha=&peliculaId=
   @@map("funcion")
 }
 
@@ -129,12 +145,15 @@ model AsientoFuncion {
   asientoId      Int                  @map("asiento_id")
   estado         EstadoAsientoFuncion @default(DISPONIBLE)
   reservadoHasta DateTime?            @map("reservado_hasta")
+  reservadoPorId Int?                 @map("reservado_por_id")
   ventaId        Int?                 @map("venta_id")
   funcion        Funcion              @relation(fields: [funcionId], references: [id])
   asiento        Asiento              @relation(fields: [asientoId], references: [id])
+  reservadoPor   Usuario?             @relation("ReservaUsuario", fields: [reservadoPorId], references: [id])
   venta          Venta?               @relation(fields: [ventaId], references: [id])
 
   @@unique([funcionId, asientoId])
+  @@index([estado, reservadoHasta]) // tarea que libera reservas vencidas (RN-05)
   @@map("asiento_funcion")
 }
 
@@ -165,17 +184,19 @@ model Promocion {
 
 model Venta {
   id              Int              @id @default(autoincrement())
-  vendedorId      Int?             @map("vendedor_id")
+  vendedorId      Int?             @map("vendedor_id") // taquillero (venta presencial)
+  clienteId       Int?             @map("cliente_id")  // cliente registrado (compra en línea / "Mis entradas")
   clienteNombre   String?          @map("cliente_nombre")
   clienteDoc      String?          @map("cliente_doc")
   fecha           DateTime         @default(now())
   subtotal        Decimal          @db.Decimal(10, 2)
   descuento       Decimal          @default(0) @db.Decimal(10, 2)
   total           Decimal          @db.Decimal(10, 2)
-  metodoPago      String?          @map("metodo_pago")
+  metodoPago      MetodoPago?      @map("metodo_pago")
   estado          EstadoVenta      @default(PENDIENTE)
   promocionId     Int?             @map("promocion_id")
-  vendedor        Usuario?         @relation(fields: [vendedorId], references: [id])
+  vendedor        Usuario?         @relation("VentaVendedor", fields: [vendedorId], references: [id])
+  cliente         Usuario?         @relation("VentaCliente", fields: [clienteId], references: [id])
   promocion       Promocion?       @relation(fields: [promocionId], references: [id])
   asientosFuncion AsientoFuncion[]
   productos       VentaProducto[]
@@ -183,18 +204,24 @@ model Venta {
   comprobante     Comprobante?
   reembolsos      Reembolso[]
 
+  @@index([clienteId])
+  @@index([vendedorId])
+  @@index([estado])
   @@map("venta")
 }
 
 model VentaProducto {
-  ventaId        Int      @map("venta_id")
-  productoId     Int      @map("producto_id")
+  ventaId        Int           @map("venta_id")
+  productoId     Int           @map("producto_id")
   cantidad       Int
-  precioUnitario Decimal  @map("precio_unitario") @db.Decimal(10, 2)
-  venta          Venta    @relation(fields: [ventaId], references: [id])
-  producto       Producto @relation(fields: [productoId], references: [id])
+  precioUnitario Decimal       @map("precio_unitario") @db.Decimal(10, 2)
+  estadoEntrega  EstadoEntrega @default(PENDIENTE) @map("estado_entrega")
+  entregadoEn    DateTime?     @map("entregado_en")
+  venta          Venta         @relation(fields: [ventaId], references: [id])
+  producto       Producto      @relation(fields: [productoId], references: [id])
 
   @@id([ventaId, productoId])
+  @@index([estadoEntrega]) // panel de dulcería: pedidos por entregar
   @@map("venta_producto")
 }
 
@@ -209,6 +236,8 @@ model Entrada {
   funcion   Funcion       @relation(fields: [funcionId], references: [id])
   asiento   Asiento       @relation(fields: [asientoId], references: [id])
 
+  @@index([ventaId])
+  @@index([funcionId])
   @@map("entrada")
 }
 
