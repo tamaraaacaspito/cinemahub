@@ -1,0 +1,84 @@
+import React from "react";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+
+export default function Navbar({ searchQuery = "", onSearchChange }) {
+  const navigate = useNavigate();
+
+  const navLinkClass = ({ isActive }) =>
+    isActive
+      ? "bg-primary-container text-on-primary-container font-bold rounded-lg px-space-sm py-space-xs transition-colors"
+      : "font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface transition-colors px-space-sm py-space-xs";
+
+  return (
+    <header className="fixed top-0 left-0 w-full z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.25)] border-b border-outline-variant/15">
+      <div className="h-16 w-full px-space-md lg:px-margin flex items-center justify-between gap-space-md">
+        <div className="flex items-center gap-space-lg">
+          <Link
+            to="/"
+            className="flex items-center gap-space-xs font-headline-md text-headline-md text-on-surface tracking-tight"
+          >
+            <span className="material-symbols-outlined text-primary-container text-[26px]">
+              theaters
+            </span>
+            <span>
+              Cinema<span className="text-primary-container">Hub</span>
+            </span>
+          </Link>
+
+          <nav className="hidden lg:flex items-center gap-space-sm">
+            <NavLink to="/" end className={navLinkClass}>
+              Cartelera
+            </NavLink>
+            <NavLink to="/mis-entradas" className={navLinkClass}>
+              Mis Entradas
+            </NavLink>
+            <NavLink to="/taquilla" className={navLinkClass}>
+              Taquilla POS
+            </NavLink>
+            <NavLink to="/dulceria" className={navLinkClass}>
+              Dulcería
+            </NavLink>
+            <NavLink to="/admin" className={navLinkClass}>
+              Admin
+            </NavLink>
+          </nav>
+        </div>
+
+        {onSearchChange && (
+          <div className="hidden md:flex items-center flex-1 max-w-md bg-surface-container rounded-xl px-space-md h-10 border border-outline-variant/20">
+            <span className="material-symbols-outlined text-on-surface-variant mr-space-sm text-[20px]">
+              search
+            </span>
+            <input
+              className="bg-transparent w-full font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:outline-none"
+              placeholder="Buscar película..."
+              type="text"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+            />
+          </div>
+        )}
+
+        <div className="flex items-center gap-space-md">
+          <button
+            type="button"
+            onClick={() => navigate("/login")}
+            className="bg-primary-container text-on-primary-container font-label-lg text-label-lg px-space-md py-space-sm rounded-xl hover:opacity-90 transition-opacity"
+          >
+            Ingresar
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate("/mis-entradas")}
+            className="w-8 h-8 rounded-full bg-primary flex items-center justify-center hover:opacity-90 transition-opacity"
+            title="Mis Entradas"
+          >
+            <span className="material-symbols-outlined text-on-primary text-[18px]">
+              person
+            </span>
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
